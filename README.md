@@ -2,7 +2,7 @@
 
 > Bring the pages you research into a private, multi-page conversation with IBM Bob Shell.
 
-IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking IBM Bob about web pages. Capture page context locally, collect sources across tabs, and choose when that context is sent to Bob Shell through a local Native Messaging companion.
+IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking IBM Bob about web pages. Add pages to a chat from the open panel, then send their context to Bob Shell with your question through a local Native Messaging companion.
 
 **Project status:** early preview. The core Chrome and Bob Shell flow works, while media analysis, memory backends, Bob Hive, automations, and broader WebBrain parity are active roadmap work.
 
@@ -32,7 +32,7 @@ IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking I
 - **Two conversation modes:** use one multi-page chat, or keep separate chats by website origin.
 - **Optional automatic page following:** after you enable it and grant Chrome's optional site access, tab changes and completed navigations add bounded page snapshots to the chat.
 - **Structured page capture:** collect visible text, headings, links, table samples, image/video/audio metadata, selected text, and already-loaded video captions. An optional bounded scan can scroll to load more content and restore the original position.
-- **Local-first context:** captured pages stay in browser-session storage. Page text is sent to Bob with a question only when you check the clearly labeled per-message sharing option.
+- **Local-first context:** captured pages stay in browser-session storage. They are included with Bob messages by default; turn off **Include captured pages in Bob messages** in Settings to keep them local.
 - **Local chat backups:** export chats and captured sources to JSON or merge a backup into the current profile without overwriting existing chats.
 - **Explicit local memory:** save a short personal-context note in this Chrome profile and include it in an individual Bob message only when selected. Memory is included in local backup files.
 - **Local Bob Shell bridge:** the extension talks to a Native Messaging companion; the Bob API key stays on the companion machine. Bob's streamed response appears in the panel, and you can stop a running response.
@@ -46,7 +46,7 @@ IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking I
 Chrome page
    │ user capture or optional auto-follow
    ▼
-Side panel ── page text only when you opt in ──► Local Native Messaging companion
+Side panel ── attached page context + question (default on) ──► Local Native Messaging companion
                                                       │
                                                       ▼
                                                  IBM Bob Shell
@@ -111,13 +111,13 @@ See:
 
 ## Use the extension
 
-1. Open a normal HTTP or HTTPS page and click the Bob toolbar icon once. That click adds the active page to the chat and opens the side panel.
-2. Switch to another tab and click the toolbar icon once to add that page too. In the panel, **Refresh page** recaptures the current page.
-3. To capture pages as you switch tabs without clicking the toolbar, enable automatic following in Settings.
-4. Check **Send content from N captured pages with this message** when you want the next question to include those page snapshots.
-5. Ask a question. The companion sends the request to IBM Bob Shell; the page-sharing checkbox resets after sending.
+1. Open a normal HTTP or HTTPS page and open the Bob side panel once.
+2. Click **Add page** in the panel. On first use, Chrome asks for access to tabs and HTTP/HTTPS pages; approving lets this button capture whichever tab is active.
+3. Switch to another tab and click **Add page** again. Turn on automatic following in Settings to capture page changes without pressing the button.
+4. Ask Bob a question. Captured pages in this chat are included with each Bob message by default.
+5. Turn off **Include captured pages in Bob messages** in Settings to keep captured pages local while continuing to capture them.
 
-Automatic following is **off by default**. Enabling it asks Chrome for optional access to tabs and HTTP/HTTPS sites. You can revoke that permission in Chrome extension settings. Capturing a page stores it locally; the sharing checkbox controls whether its text accompanies a specific question. Unchecked, Bob receives only your question.
+Automatic following is **off by default**. Clicking **Add page** requests optional access to tabs and HTTP/HTTPS sites the first time. Chrome's grant lets the extension read those sites until access is revoked in extension settings. Adding a page attaches its snapshot to the current chat; Bob Shell receives it with your next question, not as a separate request when you click Add page. Page inclusion is on by default and can be turned off in Settings.
 
 ### Try a synthetic page
 
@@ -127,7 +127,7 @@ The repository includes a fixture with artificial content and no real user data:
 python3 -m http.server 8766 --bind 127.0.0.1
 ```
 
-Open <http://127.0.0.1:8766/preview/synthetic-test-page.html> in Chrome and use **Add page**. Keep page sharing unchecked to verify the text stays local.
+Open <http://127.0.0.1:8766/preview/synthetic-test-page.html> in Chrome and use **Add page**. Page context is included with Bob messages by default; turn off **Include captured pages in Bob messages** in Settings to verify a question is sent without it.
 
 ## Run checks
 
@@ -167,7 +167,7 @@ See [the threat model](docs/security/THREAT_MODEL.md) for the current boundaries
 - Binary image analysis, screenshot forwarding, video-frame extraction, audio capture, and generated transcription are not implemented.
 - Bob Hive registration, authenticated project selection, shared research publishing, OAuth, and stdio MCP transports are not implemented. The Streamable HTTP client passes synthetic tests and live unauthenticated discovery over VPN. The advertised registration tool creates a member and rotates its key when repeated; no registration was run.
 - Memory is local to the browser profile and companion. Remote storage, shared team projects, and local-folder/VM storage adapters are roadmap work.
-- Saved personal memory is stored as plain text in `chrome.storage.local`; it is not encrypted by this extension. Sharing is unchecked by default.
+- Saved personal memory is stored as plain text in `chrome.storage.local`; it is not encrypted by this extension. Page context is included by default and can be disabled in Settings; saved memory remains a separate per-message opt-in.
 - The current auto-follow flow retains up to four captured pages per chat.
 - Current streamed responses are persisted only after successful completion; Stop cancels the local Bob process and drops partial output.
 - Firefox and Edge support, schedules, workflows, and broad WebBrain feature parity are not implemented.

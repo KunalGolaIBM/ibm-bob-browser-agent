@@ -14,7 +14,7 @@
   </style>
 </head>
 <body>
-    <div class="preview-banner">UI preview · simulated browser APIs and companion · no page data or API calls<div class="preview-actions"><button id="preview-switch">Switch sample tab</button><button id="preview-enable">Click Bob toolbar icon</button></div></div>
+    <div class="preview-banner">UI preview · simulated browser APIs and companion · no page data or API calls<div class="preview-actions"><button id="preview-switch">Switch sample tab</button></div></div>
   <header class="app-header">
     <div class="brand-lockup"><div class="brand-mark" aria-hidden="true">B</div><div><strong>IBM Bob</strong><span>Browser companion</span></div></div>
     <button id="connection-toggle" class="connection-pill" aria-expanded="false" aria-controls="connection-info"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Local companion</span></button>
@@ -22,19 +22,20 @@
   <section id="connection-info" class="connection-info" hidden><strong>Preview mode</strong><p>This page uses a simulated companion. It does not connect to Bob Shell or read a real browser tab.</p></section>
   <main>
     <div class="conversation-toolbar"><label for="conversation-list">Chat</label><select id="conversation-list" aria-label="Saved conversations"></select><button id="new-chat" class="icon-button" title="New chat" aria-label="New chat">＋</button></div>
-    <section class="context-card" aria-labelledby="context-heading"><div class="context-icon" aria-hidden="true">↗</div><div class="context-details"><strong id="context-heading">Current page</strong><span id="page-title">Open a page to add it</span><span id="page-origin" class="muted">Click the Bob toolbar icon once to add this page</span></div><button id="capture" class="secondary-button">Add page</button></section>
+    <section class="context-card" aria-labelledby="context-heading"><div class="context-icon" aria-hidden="true">↗</div><div class="context-details"><strong id="context-heading">Current page</strong><span id="page-title">Open a page to add it</span><span id="page-origin" class="muted">Click Add page to attach the active tab</span></div><button id="capture" class="secondary-button">Add page</button></section>
     <section id="source-section" class="source-section" aria-label="Pages in this chat" hidden><div class="source-heading"><strong id="source-count">Pages in this chat</strong><button id="clear-context" class="text-button">Clear</button></div><div id="source-list" class="source-list"></div></section>
-    <p id="status" class="status-line" role="status" aria-live="polite">Capture a page or ask Bob a question.</p>
+    <p id="status" class="status-line" role="status" aria-live="polite">Add a page or ask Bob a question.</p>
     <section id="messages" aria-live="polite" aria-label="Conversation"></section>
-    <div id="empty-state" class="empty-state"><div class="empty-spark" aria-hidden="true">✳</div><strong>What would you like to know?</strong><p>Ask a question, or capture the sample page to include its text.</p></div>
+    <div id="empty-state" class="empty-state"><div class="empty-spark" aria-hidden="true">✳</div><strong>What would you like to know?</strong><p>Add the current page to this chat, then ask Bob a question about it.</p></div>
   </main>
-  <form id="composer" class="composer"><div id="context-sharing" class="context-sharing" hidden><label><input id="include-page" type="checkbox"><span id="sharing-label">Send captured page content with this message</span></label><span id="sharing-origin" class="sharing-origin">Unchecked: Bob gets only your question. Checked: send captured text and page details with this message only.</span></div><label class="sr-only" for="question">Message IBM Bob</label><textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea><div class="composer-bottom"><span class="privacy-note"><span aria-hidden="true">●</span> Read-only · you choose what to share</span><button id="send" type="submit"><span>Send</span><span aria-hidden="true">↑</span></button></div></form>
+  <form id="composer" class="composer"><label class="sr-only" for="question">Message IBM Bob</label><textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea><div class="composer-bottom"><span class="privacy-note"><span aria-hidden="true">●</span> Read-only · page context is configurable in Settings</span><button id="send" type="submit"><span>Send</span><span aria-hidden="true">↑</span></button></div></form>
   <footer class="app-footer"><span>Page content is untrusted input</span><button id="clear-history" class="text-button">Delete all chats</button></footer>
   <script>
     const state = JSON.parse(localStorage.getItem('bob-preview-state') || '{}');
     const session = {};
     const listeners = () => { const list=[]; return { addListener(fn){list.push(fn)}, emit(...value){list.forEach(fn=>fn(...value))} }; };
     const sessionChanged=listeners(), tabActivated=listeners(), tabUpdated=listeners();
+    let pageAccessGranted=false;
     const samplePages=[
       {id:1,windowId:1,title:'Sample product overview',url:'https://example.test/product-overview',text:'This sample page describes a lightweight browser research assistant. It captures readable page text only after the user chooses Add page. The user can then decide whether to include that text with a question.'},
       {id:2,windowId:1,title:'Sample pricing and launch notes',url:'https://example.test/pricing',text:'The sample launch plan targets Jaipur. The starter plan costs 12 credits per month. These sample details are synthetic and do not describe a real company.'}
@@ -52,7 +53,7 @@
       }},
       tabs: { onActivated:tabActivated, onUpdated:tabUpdated, async query() { return [activePage()]; }, async get(id) { return samplePages.find(page=>page.id===id); } },
       scripting: { async executeScript() { const page=activePage(); return [{result:{title:page.title,url:page.url,capturedAt:new Date().toISOString(),selectedText:'',text:page.text}}]; } },
-      permissions: { async contains() { return false; } },
+      permissions: { async contains() { return pageAccessGranted; }, async request() { pageAccessGranted=true; return true; } },
       runtime: { lastError:null, connectNative(name) {
         const onMessage=listeners(), onDisconnect=listeners();
         return { onMessage, onDisconnect, postMessage(message) {
@@ -65,7 +66,6 @@
       }}
     };
     document.querySelector('#preview-switch').addEventListener('click',()=>{activeIndex=(activeIndex+1)%samplePages.length;tabActivated.emit({tabId:activePage().id,windowId:1});tabUpdated.emit(activePage().id,{url:activePage().url});});
-    document.querySelector('#preview-enable').addEventListener('click',()=>chrome.storage.session.set({captureTargetTabId:activePage().id,captureTargetGestureId:crypto.randomUUID(),captureTargetGestureAt:Date.now()}));
   </script>
   <script type="module" src="../extension/src/sidepanel.js"></script>
 </body>

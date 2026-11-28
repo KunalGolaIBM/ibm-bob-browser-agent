@@ -17,6 +17,6 @@ The current CLI does not expose the tool-group/MCP disable flags documented for 
 - The API key stays in the companion process, never in extension storage or Native Messaging messages.
 - Native Messaging avoids an open localhost HTTP listener, but requires a per-machine host installation, stable extension ID allowlist, and Chrome restart.
 - The CLI's flags and JSON response format vary between Bob versions; the adapter and smoke procedure must be revalidated on upgrade.
-- The extension's page-sharing checkbox starts unchecked. Captured page text is not included unless the user selects it for a specific message.
+- Attached page snapshots are included with Bob messages by default. A persistent Settings control disables page-context inclusion; the per-message composer has no page-sharing checkbox. Saved memory remains a separate per-message opt-in.
 - The companion stores bounded conversation text locally; page text is used for the request and is not persisted by the companion.
 - Bob Shell `BOB_API_KEY` is for Bob Shell authentication, not a browser-callable REST endpoint. Prefer an Inference-scoped key; General-scope keys may require a team ID.

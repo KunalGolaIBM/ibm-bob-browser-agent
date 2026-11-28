@@ -7,6 +7,7 @@ const status = document.querySelector('#settings-status');
 const radios = [...document.querySelectorAll('input[name="conversation-mode"]')];
 const autoFollow = document.querySelector('#auto-follow-pages');
 const autoFollowAccess = document.querySelector('#auto-follow-access');
+const includeCapturedPages = document.querySelector('#include-captured-pages');
 const backupStatus = document.querySelector('#backup-status');
 const mcpStatus = document.querySelector('#mcp-status');
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
@@ -232,13 +233,15 @@ async function refreshAutoFollow() {
     autoFollowAccess.textContent = 'Chrome access was revoked. Automatic capture is off.';
   } else {
     autoFollowAccess.textContent = granted
-      ? 'On. Chrome has granted access to HTTP and HTTPS pages. Captured content stays local until you include it in a message.'
-      : 'Off. Turn it on to ask Chrome for access to HTTP and HTTPS pages.';
+      ? enabled
+        ? 'On. Chrome has granted access to tabs and HTTP/HTTPS pages; page changes are added automatically.'
+        : 'Page access is granted. Add page works on the active tab; automatic following is still off.'
+      : 'Off. Add page will ask Chrome for access when first used; enable this to capture page changes automatically.';
   }
 }
 
 async function loadSettings() {
-  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile', 'appearancePreferences', 'savedMemory']);
+  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile', 'appearancePreferences', 'savedMemory', 'includeCapturedPagesByDefault']);
   const mode = normalizeConversationMode(stored.conversationMode);
   for (const radio of radios) radio.checked = radio.value === mode;
   if (stored.mcpServerProfile) {
@@ -251,8 +254,20 @@ async function loadSettings() {
   document.querySelector('#animations-preference').checked = preferences.animations;
   document.querySelector('#sounds-preference').checked = preferences.sounds;
   document.querySelector('#saved-memory').value = typeof stored.savedMemory === 'string' ? stored.savedMemory.slice(0, 12_000) : '';
+  includeCapturedPages.checked = stored.includeCapturedPagesByDefault !== false;
   await refreshAutoFollow();
 }
+
+includeCapturedPages.addEventListener('change', async () => {
+  try {
+    await chrome.storage.local.set({ includeCapturedPagesByDefault: includeCapturedPages.checked });
+    status.textContent = includeCapturedPages.checked
+      ? 'Captured page context will be included with Bob messages by default.'
+      : 'Captured page context will stay local and will not be sent to Bob.';
+  } catch (error) {
+    status.textContent = `Could not save the page-sharing preference: ${error.message}`;
+  }
+});
 
 document.querySelector('#save-memory').addEventListener('click', async () => {
   const savedMemory = document.querySelector('#saved-memory').value.slice(0, 12_000).trim();
@@ -319,6 +334,9 @@ autoFollow.addEventListener('change', async () => {
 });
 
 chrome.permissions.onRemoved.addListener(() => {
+  refreshAutoFollow().catch(() => {});
+});
+chrome.permissions.onAdded.addListener(() => {
   refreshAutoFollow().catch(() => {});
 });
 

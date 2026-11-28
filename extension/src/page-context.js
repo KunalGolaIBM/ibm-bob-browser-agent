@@ -11,6 +11,6 @@ export function upsertCapturedPage(pages, page) {
   return { pages: [...pages, page], added: true, replaced: false };
 }
 
-export function pagesForMessage(pages, includePageText) {
-  return includePageText ? [...pages] : [];
+export function pagesForMessage(pages, includePageContext = true) {
+  return includePageContext ? [...pages] : [];
 }

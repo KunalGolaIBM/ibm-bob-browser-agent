@@ -29,8 +29,6 @@ chrome.action.onClicked.addListener((tab) => {
       captureTargetTabId: tab.id,
       captureTargetOrigin,
       tabSiteOrigins,
-      captureTargetGestureId: crypto.randomUUID(),
-      captureTargetGestureAt: Date.now(),
     });
   }).catch((error) => {
     console.error('Could not save the selected capture tab:', error);

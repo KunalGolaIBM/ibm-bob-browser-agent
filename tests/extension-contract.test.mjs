@@ -27,8 +27,9 @@ test('captured page sources accumulate, refresh in place, and stay bounded', () 
   assert.equal(overflow.pages.length, MAX_CAPTURED_PAGES);
 });
 
-test('page text is omitted unless the user selects it for this message', () => {
+test('captured pages are included by default and the Settings preference can disable them', () => {
   const pages = [{ url: 'https://example.test/a' }, { url: 'https://example.test/b' }];
+  assert.deepEqual(pagesForMessage(pages), pages);
   assert.deepEqual(pagesForMessage(pages, false), []);
   assert.deepEqual(pagesForMessage(pages, true), pages);
 });
@@ -106,7 +107,7 @@ test('page scanner restores scroll and returns bounded structure plus available 
   }
 });
 
-test('toolbar action binds the clicked tab and opens without waiting for storage', async () => {
+test('toolbar action opens the panel and records the current site without capturing it', async () => {
   const calls = [];
   let onClicked;
   let releaseStorage;
@@ -137,17 +138,18 @@ test('toolbar action binds the clicked tab and opens without waiting for storage
   const storedCall = calls.find(([name]) => name === 'store');
   assert.equal(storedCall[1].captureTargetTabId, 42);
   assert.equal(storedCall[1].captureTargetOrigin, 'https://example.test');
-  assert.equal(storedCall[1].captureTargetGestureId, 'gesture-token');
-  assert.ok(Number.isFinite(storedCall[1].captureTargetGestureAt));
+  assert.equal(Object.hasOwn(storedCall[1], 'captureTargetGestureId'), false);
   releaseStorage();
 });
 
-test('toolbar gesture captures the selected page and page sharing is per message', async () => {
+test('Add page requests access and captures the active tab; sharing is controlled in Settings', async () => {
   const sidepanel = await readFile(new URL('../extension/src/sidepanel.js', import.meta.url), 'utf8');
-  assert.match(sidepanel, /handleToolbarCaptureGesture\(latestGesture\.captureTargetTabId/);
-  assert.match(sidepanel, /autoCapture\(tab, \{ userRequested: true \}\)/);
-  assert.match(sidepanel, /pagesForMessage\(capturedPages, \$\('#include-page'\)\.checked\)/);
-  assert.match(sidepanel, /\$\('#include-page'\)\.checked = false/);
+  const options = await readFile(new URL('../extension/options.html', import.meta.url), 'utf8');
+  assert.match(sidepanel, /chrome\.permissions\.request\(AUTO_PAGE_ACCESS\)/);
+  assert.match(sidepanel, /chrome\.tabs\.query\(\{ active: true, currentWindow: true \}\)/);
+  assert.match(sidepanel, /pagesForMessage\(capturedPages, includeCapturedPagesByDefault\)/);
+  assert.doesNotMatch(sidepanel, /include-page/);
+  assert.match(options, /id="include-captured-pages" type="checkbox" checked/);
 });
 
 test('broad page access is optional and activeTab remains the default', async () => {

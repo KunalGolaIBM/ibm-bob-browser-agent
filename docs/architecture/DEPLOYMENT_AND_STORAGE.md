@@ -45,7 +45,7 @@ A remote Bob Shell runner would need its own authenticated API and a secure cred
 
 ## Security, privacy, and release gates
 
-Before any store submission, publish an accurate privacy policy and prominent in-product disclosure explaining that the user chooses page content, selected memory, and optional MCP payloads to send to IBM Bob or their configured service. Local-only processing still counts as handling user data under Chrome Web Store guidance. Request only implemented permissions and require affirmative user actions for reading/sharing page content. [Chrome Web Store policies](https://developer.chrome.com/docs/webstore/program-policies/policies), [privacy FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
+Before any store submission, publish an accurate privacy policy and prominent in-product disclosure explaining that page context is sent with Bob questions by default, saved memory is separately selected, and MCP payloads go only to the configured service. Local-only processing still counts as handling user data under Chrome Web Store guidance. Request only implemented permissions; page capture requires Add page, and page-context sharing has a persistent Settings opt-out. [Chrome Web Store policies](https://developer.chrome.com/docs/webstore/program-policies/policies), [privacy FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
 
 Release gates:
 

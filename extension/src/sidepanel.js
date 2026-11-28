@@ -18,19 +18,19 @@ let history = [];
 let conversations = [];
 let activeTabId = null;
 let activeWindowId = null;
+let activeTabUrl = '';
 let captureTargetTabId = null;
 let captureTargetOrigin = '';
 let lastCaptureTargetOrigin = '';
 let conversationMode = CONVERSATION_MODES.MULTI_PAGE;
 let siteConversationIds = {};
 let autoFollowPages = false;
+let includeCapturedPagesByDefault = true;
 let appearancePreferences = { theme: 'system', animations: true, sounds: false };
 let savedMemory = '';
-let sidepanelReady = false;
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
 const pending = new Map();
 const autoCaptureInFlight = new Set();
-let lastCaptureGestureId = '';
 
 function setStatus(text) { statusEl.textContent = text; }
 function prepareCompletionSound() {
@@ -96,7 +96,6 @@ async function persistPageContexts() {
   await chrome.storage.session.set({ pageContexts: contexts });
 }
 async function restorePageContext() {
-  $('#include-page').checked = false;
   $('#include-memory').checked = false;
   const stored = await chrome.storage.session.get('pageContexts');
   const contexts = stored.pageContexts && typeof stored.pageContexts === 'object' ? stored.pageContexts : {};
@@ -109,9 +108,6 @@ function renderSources() {
   list.replaceChildren();
   section.hidden = capturedPages.length === 0;
   $('#source-count').textContent = `${capturedPages.length} page${capturedPages.length === 1 ? '' : 's'} in this chat`;
-  $('#context-sharing').hidden = capturedPages.length === 0;
-  $('#sharing-label').textContent = `Send content from ${capturedPages.length} captured page${capturedPages.length === 1 ? '' : 's'} with this message`;
-  $('#sharing-origin').textContent = 'Unchecked: Bob gets only your question. Checked: send captured text and page details with this message only; this resets after sending.';
   for (const page of capturedPages) {
     const row = document.createElement('article');
     row.className = 'source-card';
@@ -142,28 +138,25 @@ function renderSources() {
   }
 }
 function showCurrentPageState() {
-  if (activeTabId == null) return;
-  if (captureTargetTabId === activeTabId) {
-    const pageAlreadyAdded = capturedPages.some((page) => page.tabId === activeTabId);
-    $('#page-title').textContent = pageAlreadyAdded ? 'Page added to this chat' : 'Ready to add this page';
-    $('#page-origin').textContent = pageAlreadyAdded ? 'Refresh the captured text if the page has changed' : 'Click the Bob toolbar icon once to add this page';
-    $('#capture').disabled = false;
-    $('#capture').textContent = pageAlreadyAdded ? 'Refresh page' : 'Add page';
-  } else {
-    $('#page-title').textContent = 'New page selected';
-    $('#page-origin').textContent = 'Click the Bob toolbar icon once to add this page';
+  if (activeTabId == null) {
+    $('#page-title').textContent = 'No active page';
+    $('#page-origin').textContent = 'Open a web page, then click Add page';
     $('#capture').disabled = true;
-    $('#capture').textContent = 'Add page';
+    return;
   }
+  const pageAlreadyAdded = capturedPages.some((page) => page.tabId === activeTabId || (activeTabUrl && page.url === activeTabUrl));
+  $('#page-title').textContent = pageAlreadyAdded ? 'Page is in this chat' : 'Add the active page';
+  $('#page-origin').textContent = pageAlreadyAdded ? 'Click to refresh its captured context' : 'Chrome will request access if needed';
+  $('#capture').disabled = false;
+  $('#capture').textContent = pageAlreadyAdded ? 'Refresh page' : 'Add page';
 }
 async function clearCaptured() {
   capturedPages = [];
-  $('#include-page').checked = false;
   renderSources();
   await persistPageContexts();
 }
 async function load() {
-  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages', 'appearancePreferences', 'savedMemory']);
+  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages', 'includeCapturedPagesByDefault', 'appearancePreferences', 'savedMemory']);
   appearancePreferences = applyPreferences(document.body, state.appearancePreferences);
   savedMemory = typeof state.savedMemory === 'string' ? state.savedMemory.slice(0, 12_000) : '';
   $('#memory-sharing').hidden = !savedMemory;
@@ -171,12 +164,14 @@ async function load() {
   conversationMode = normalizeConversationMode(state.conversationMode);
   siteConversationIds = state.siteConversationIds && typeof state.siteConversationIds === 'object' ? state.siteConversationIds : {};
   autoFollowPages = state.autoFollowPages === true && await chrome.permissions.contains(AUTO_PAGE_ACCESS);
+  includeCapturedPagesByDefault = state.includeCapturedPagesByDefault !== false;
   conversationId = state.multiPageConversationId || state.conversationId || conversationId;
   if (!conversations.length) conversations.push({ id: conversationId, title: 'New chat', messages: [], updatedAt: new Date().toISOString() });
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   activeTabId = tab?.id ?? null;
   activeWindowId = tab?.windowId ?? null;
-  const session = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins', 'captureTargetGestureId', 'captureTargetGestureAt']);
+  activeTabUrl = tab?.url || '';
+  const session = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins']);
   captureTargetTabId = session.captureTargetTabId ?? null;
   captureTargetOrigin = captureTargetTabId === activeTabId
     ? (session.captureTargetOrigin || '')
@@ -195,9 +190,6 @@ async function load() {
   renderHistory();
   renderConversationList();
   await saveHistory();
-  sidepanelReady = true;
-  const latestGesture = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetGestureId', 'captureTargetGestureAt']);
-  await handleToolbarCaptureGesture(latestGesture.captureTargetTabId, latestGesture.captureTargetGestureId, latestGesture.captureTargetGestureAt);
 }
 function renderConversationList() {
   const select = $('#conversation-list');
@@ -320,22 +312,22 @@ function setBusy(busy) {
   $('#clear-history').disabled = busy;
   $('#conversation-list').disabled = busy;
   questionEl.disabled = busy;
-  $('#include-page').disabled = busy;
   $('#include-memory').disabled = busy;
   stopButton.hidden = !busy;
   stopButton.disabled = false;
 }
 
 chrome.tabs.onActivated.addListener((info) => {
-  // Without the optional automatic-follow permission, page access stays gated
-  // by the explicit toolbar action and its temporary activeTab grant.
   if (activeWindowId != null && info.windowId !== activeWindowId) return;
   activeTabId = info.tabId;
+  activeTabUrl = '';
   chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins']).then(async (stored) => {
     if (activeTabId !== info.tabId) return;
     captureTargetTabId = stored.captureTargetTabId === info.tabId ? info.tabId : null;
     captureTargetOrigin = captureTargetTabId ? (stored.captureTargetOrigin || '') : (stored.tabSiteOrigins?.[info.tabId] || '');
     if (captureTargetOrigin) lastCaptureTargetOrigin = captureTargetOrigin;
+    const tab = await chrome.tabs.get(info.tabId).catch(() => null);
+    activeTabUrl = tab?.url || '';
     const restoreOrigin = captureTargetOrigin || (location.protocol === 'chrome-extension:' ? lastCaptureTargetOrigin : '');
     if (conversationMode === CONVERSATION_MODES.SITE_SESSION && restoreOrigin) {
       await activateSiteConversation(restoreOrigin);
@@ -345,9 +337,8 @@ chrome.tabs.onActivated.addListener((info) => {
     }
     showCurrentPageState();
     if (autoFollowPages) {
-      const tab = await chrome.tabs.get(info.tabId);
-      await autoCapture(tab);
-    } else if (captureTargetTabId !== activeTabId) setStatus('New tab selected. Click the Bob toolbar icon on that tab to add it to this chat.');
+      if (tab) await autoCapture(tab);
+    } else setStatus('Switch to a tab and click Add page to attach it to this chat.');
   }).catch(() => {
     captureTargetTabId = null;
     showCurrentPageState();
@@ -355,34 +346,38 @@ chrome.tabs.onActivated.addListener((info) => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !Object.hasOwn(changes, 'savedMemory')) return;
-  savedMemory = typeof changes.savedMemory.newValue === 'string' ? changes.savedMemory.newValue.slice(0, 12_000) : '';
-  $('#memory-sharing').hidden = !savedMemory;
-  $('#include-memory').checked = false;
+  if (area !== 'local') return;
+  if (Object.hasOwn(changes, 'savedMemory')) {
+    savedMemory = typeof changes.savedMemory.newValue === 'string' ? changes.savedMemory.newValue.slice(0, 12_000) : '';
+    $('#memory-sharing').hidden = !savedMemory;
+    $('#include-memory').checked = false;
+  }
+  if (Object.hasOwn(changes, 'includeCapturedPagesByDefault')) {
+    includeCapturedPagesByDefault = changes.includeCapturedPagesByDefault.newValue !== false;
+  }
 });
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'complete' && tabId === activeTabId && autoFollowPages) {
     chrome.tabs.get(tabId).then(autoCapture).catch((error) => setStatus(`Could not follow this page: ${error.message}`));
   }
   if (tabId !== activeTabId || !changeInfo.url) return;
-  // Same-tab navigation can revoke activeTab's temporary grant; require a fresh
-  // toolbar gesture even though the tab identifier did not change.
   captureTargetTabId = null;
   captureTargetOrigin = '';
+  activeTabUrl = changeInfo.url;
   chrome.storage.session.get('tabSiteOrigins').then(({ tabSiteOrigins = {} }) => {
     delete tabSiteOrigins[tabId];
     return chrome.storage.session.set({ tabSiteOrigins, captureTargetOrigin: '' });
   }).catch(() => {});
   showCurrentPageState();
-  if (!autoFollowPages) setStatus('This tab navigated. Click the Bob toolbar icon once to add the new page.');
+  if (!autoFollowPages) setStatus('This tab navigated. Click Add page to capture the new page.');
 });
-async function autoCapture(tab, { userRequested = false } = {}) {
-  if ((!autoFollowPages && !userRequested) || !tab?.id || !/^https?:/.test(tab.url || '')) return;
+async function autoCapture(tab) {
+  if (!autoFollowPages || !tab?.id || !/^https?:/.test(tab.url || '')) return;
   const captureKey = `${tab.id}:${tab.url}`;
   if (autoCaptureInFlight.has(captureKey)) return;
   autoCaptureInFlight.add(captureKey);
   try {
-  if (!userRequested && !(await chrome.permissions.contains(AUTO_PAGE_ACCESS))) {
+  if (!(await chrome.permissions.contains(AUTO_PAGE_ACCESS))) {
     autoFollowPages = false;
     await chrome.storage.local.set({ autoFollowPages: false });
     setStatus('Chrome page access was revoked. Automatic page following is off.');
@@ -391,6 +386,9 @@ async function autoCapture(tab, { userRequested = false } = {}) {
   const origin = safeOrigin(tab.url);
   captureTargetTabId = tab.id;
   captureTargetOrigin = origin;
+  const { tabSiteOrigins = {} } = await chrome.storage.session.get('tabSiteOrigins');
+  tabSiteOrigins[tab.id] = origin;
+  await chrome.storage.session.set({ tabSiteOrigins });
   if (conversationMode === CONVERSATION_MODES.SITE_SESSION) {
     await activateSiteConversation(origin);
     await restorePageContext();
@@ -398,7 +396,7 @@ async function autoCapture(tab, { userRequested = false } = {}) {
     renderConversationList();
   }
   showCurrentPageState();
-  if (!userRequested && capturedPages.some((page) => page.url === tab.url)) return;
+  if (capturedPages.some((page) => page.url === tab.url)) return;
   if (capturedPages.length >= MAX_CAPTURED_PAGES && !capturedPages.some((page) => page.url === tab.url)) {
     setStatus(`This chat already has ${MAX_CAPTURED_PAGES} pages. Remove one to add “${tab.title || 'a page'}”.`);
     return;
@@ -413,29 +411,13 @@ async function autoCapture(tab, { userRequested = false } = {}) {
     await persistPageContexts();
     renderSources();
     showCurrentPageState();
-    setStatus(`${userRequested ? 'Added' : 'Automatically added'} “${page.title || 'Untitled page'}” to this chat. It stays on this device until you choose to send it with a message.`);
+    setStatus(`Automatically added “${page.title || 'Untitled page'}” to this chat.${includeCapturedPagesByDefault ? ' It will be included with Bob messages by default.' : ' Page context is disabled in Settings.'}`);
   } catch (error) {
     setStatus(`Could not capture this page: ${error.message || 'Chrome denied access.'}`);
   }
   } finally {
     autoCaptureInFlight.delete(captureKey);
   }
-}
-async function handleToolbarCaptureGesture(tabId, gestureId, gestureAt) {
-  if (!gestureId || gestureId === lastCaptureGestureId) return;
-  if (Date.now() - Number(gestureAt || 0) > 15_000) {
-    lastCaptureGestureId = gestureId;
-    return;
-  }
-  if (activeTabId == null) {
-    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    activeTabId = activeTab?.id ?? null;
-    activeWindowId = activeTab?.windowId ?? null;
-  }
-  if (tabId !== activeTabId) return;
-  lastCaptureGestureId = gestureId;
-  const tab = await chrome.tabs.get(tabId).catch(() => null);
-  if (tab) await autoCapture(tab, { userRequested: true });
 }
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
   if (areaName === 'local' && changes.autoFollowPages) {
@@ -460,8 +442,8 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
     updateConversationModeUi(); renderHistory(); renderConversationList();
     return;
   }
-  if (areaName !== 'session' || (!changes.captureTargetTabId && !changes.captureTargetGestureId)) return;
-  const stored = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins', 'captureTargetGestureId', 'captureTargetGestureAt']);
+  if (areaName !== 'session' || (!changes.captureTargetTabId && !changes.captureTargetOrigin)) return;
+  const stored = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins']);
   const nextTarget = stored.captureTargetTabId ?? null;
   if (nextTarget != null && activeTabId != null && nextTarget !== activeTabId) return;
   captureTargetTabId = nextTarget;
@@ -472,23 +454,36 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
     await restorePageContext(); renderHistory(); renderConversationList();
   }
   showCurrentPageState();
-  if (sidepanelReady) {
-    await handleToolbarCaptureGesture(stored.captureTargetTabId, stored.captureTargetGestureId, stored.captureTargetGestureAt);
-  }
 });
 
 captureButton.addEventListener('click', async () => {
   captureButton.disabled = true;
-  setStatus('Reading the active page…');
+  setStatus('Requesting access to the active page…');
   try {
-    const { captureTargetTabId } = await chrome.storage.session.get('captureTargetTabId');
-    if (activeTabId != null && captureTargetTabId !== activeTabId) {
-      throw new Error('This tab is not enabled for capture yet. Click the Bob toolbar icon while this tab is active, then retry Add page.');
-    }
-    const tab = captureTargetTabId ? await chrome.tabs.get(captureTargetTabId) : null;
-    if (!tab?.id) throw new Error('No page is selected for capture. Click the Bob toolbar icon while the page is active, then retry Capture.');
-    if (!tab.url) throw new Error('Chrome has not exposed this page yet. Close the panel, click IBM Bob Browser Agent in the toolbar while this page is active, then retry Capture.');
+    const granted = await chrome.permissions.request(AUTO_PAGE_ACCESS);
+    if (!granted) throw new Error('Chrome did not grant page access. Allow it, then click Add page again.');
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) throw new Error('No active browser tab is available to capture.');
+    activeTabId = tab.id;
+    activeWindowId = tab.windowId ?? activeWindowId;
+    activeTabUrl = tab.url || '';
+    if (!tab.url) throw new Error('Chrome has not exposed this page yet. Try Add page again after it finishes loading.');
     if (!/^https?:/.test(tab.url)) throw new Error('This page does not allow capture. Open a regular HTTP or HTTPS website tab.');
+
+    const origin = safeOrigin(tab.url);
+    captureTargetTabId = tab.id;
+    captureTargetOrigin = origin;
+    lastCaptureTargetOrigin = origin;
+    const { tabSiteOrigins = {} } = await chrome.storage.session.get('tabSiteOrigins');
+    tabSiteOrigins[tab.id] = origin;
+    await chrome.storage.session.set({ tabSiteOrigins });
+    if (conversationMode === CONVERSATION_MODES.SITE_SESSION) {
+      await activateSiteConversation(origin);
+      await restorePageContext();
+      renderHistory();
+      renderConversationList();
+    }
+    showCurrentPageState();
     if (capturedPages.length >= MAX_CAPTURED_PAGES && !capturedPages.some((page) => page.url === tab.url)) {
       throw new Error(`This chat already has ${MAX_CAPTURED_PAGES} pages. Remove one before adding another.`);
     }
@@ -500,9 +495,7 @@ captureButton.addEventListener('click', async () => {
         args: [{ deepScan: $('#deep-scan').checked }],
       });
     } catch {
-      captureTargetTabId = null;
-      showCurrentPageState();
-      throw new Error('Chrome no longer allows capture on this page. Click the Bob toolbar icon again, then retry Add page.');
+      throw new Error('Chrome could not read this page. Check the page permission in extension settings, then retry Add page.');
     }
     const [result] = results;
     if (!result?.result) throw new Error('The page did not return readable content.');
@@ -512,9 +505,13 @@ captureButton.addEventListener('click', async () => {
     capturedPages = update.pages;
     await persistPageContexts();
     renderSources();
+    showCurrentPageState();
     const mediaCount = page.images.length + page.videos.length + page.audio.length;
     const scanNote = page.deepScan ? (page.deepScanComplete ? ' Deep scan finished.' : ' Deep scan reached its safety limit.') : '';
-    setStatus(`Added “${page.title || 'Untitled page'}” with ${page.headings.length} headings, ${mediaCount} media items, and ${page.links.length} links.${scanNote} Context stays local until you choose to include it.`);
+    const sharingNote = includeCapturedPagesByDefault
+      ? ' It will be included with your Bob messages by default.'
+      : ' Page sharing is turned off in Settings.';
+    setStatus(`Added “${page.title || 'Untitled page'}” with ${page.headings.length} headings, ${mediaCount} media items, and ${page.links.length} links.${scanNote}${sharingNote}`);
   } catch (error) {
     setStatus(error.message || 'Page capture failed.');
   } finally { showCurrentPageState(); }
@@ -532,8 +529,7 @@ $('#composer').addEventListener('submit', async (event) => {
   event.preventDefault();
   const text = questionEl.value.trim();
   if (!text) return;
-  const pages = pagesForMessage(capturedPages, $('#include-page').checked);
-  $('#include-page').checked = false;
+  const pages = pagesForMessage(capturedPages, includeCapturedPagesByDefault);
   const memory = $('#include-memory').checked ? savedMemory : '';
   $('#include-memory').checked = false;
   const completionAudio = appearancePreferences.sounds ? prepareCompletionSound() : null;
@@ -589,7 +585,6 @@ $('#open-settings').addEventListener('click', () => chrome.runtime.openOptionsPa
 $('#new-chat').addEventListener('click', async () => {
   conversationId = crypto.randomUUID(); history = [];
   capturedPages = [];
-  $('#include-page').checked = false;
   renderSources();
   conversations.unshift({ id: conversationId, title: 'New chat', messages: [], updatedAt: new Date().toISOString() });
   if (conversationMode === CONVERSATION_MODES.SITE_SESSION && siteSessionOrigin()) {
@@ -598,13 +593,12 @@ $('#new-chat').addEventListener('click', async () => {
   }
   renderHistory();
   await saveHistory();
-  setStatus('New chat. Capture a page if you want Bob to use its text.');
+  setStatus('New chat. Add a page if you want Bob to use its context.');
 });
 $('#clear-history').addEventListener('click', async () => {
   if (!confirm('Delete all locally saved conversations? This cannot be undone.')) return;
   conversationId = crypto.randomUUID(); history = [];
   capturedPages = [];
-  $('#include-page').checked = false;
   renderSources();
   conversations = [{ id: conversationId, title: 'New chat', messages: [], updatedAt: new Date().toISOString() }];
   siteConversationIds = {};

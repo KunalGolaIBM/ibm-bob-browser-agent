@@ -1,6 +1,6 @@
 # Project status
 
-**Updated:** 2026-11-28  
+**Updated:** 2026-11-29
 **Phase:** Bob Shell vertical slice; streaming/Stop, opt-in local memory, release ZIP builder, and generic Streamable HTTP MCP tooling implemented
 
 ## Completed
@@ -12,19 +12,19 @@
 - User added a key to the ignored local `.env`; the companion loads it only into its own process and never logs or returns it.
 - Expanded the AI-PDLC flow with stage gates, Agile cadence, DAG-based agent work protocol, and definitions of Ready/Done.
 - Created a product brief, requirements, initial architecture and ADR, threat model, dependency backlog/DAG, and AI-native delivery workflow.
-- Built a clean-room Chrome MV3 side panel with active-page capture, bounded visible text, unchecked per-message sharing consent, local multi-conversation storage, and delete-all.
-- Changed the toolbar gesture to capture the active page into the chat in one click, then open the panel; automatic following remains optional. Reworded page sharing so the checkbox clearly says it sends captured content with this message only, and that it resets after sending.
+- Built a clean-room Chrome MV3 side panel with active-page capture, bounded visible text, default-on page context for Bob messages with a Settings opt-out, local multi-conversation storage, and delete-all.
+- Add page now requests optional tabs and HTTP/HTTPS site access on its first click, then captures the active tab from the open panel. Automatic following remains a separate optional setting; toolbar clicks are not needed when switching pages.
 - Implemented a Native Messaging host, macOS registration script, stdin prompt transport, bounded request/response handling, local companion conversation history, Ask mode, sandbox flag, cost cap, and dedicated empty working directory.
-- Added a standalone UI preview using mocked Chrome APIs and a fake companion; visually reviewed capture, unchecked page sharing, pending response, and answer states in a browser.
+- Added a standalone UI preview using mocked Chrome APIs and a fake companion; visually reviewed page capture, pending response, and answer states in a browser.
 - Pushed `main` to the requested `KunalGolaIBM/ibm-bob-browser-agent` repository. Small commits are signed after running `git ibmoss`; SSH has push access to this destination. The ChatGPT GitHub connector remains on the separate Gola-k account until a second account is linked in ChatGPT settings.
 - The first real Bob response exposed a CLI output-format mismatch; the companion parser was fixed and a second harmless request returned the expected answer. The companion now also limits itself to one concurrent Bob process.
 - Loaded the unpacked extension in Chrome, registered the Native Messaging host for extension ID `phocaeomdnjklekifkgflobmjcbfgeja`, restarted Chrome, and verified a harmless question and real Bob Shell answer in the extension side panel. The API key stayed in the local companion.
 - The user confirmed live capture works. Reproducing the prior active-tab issue led to a fix based on WebBrain's `background.js`: disable persisted `openPanelOnActionClick` and call `sidePanel.open()` synchronously inside `action.onClicked` before awaiting storage.
 - Added a Settings choice for multi-page chat versus origin-based site sessions. Site sessions restore for HTTP(S) origins only after the user has selected a page with the Bob toolbar action; prior tabs are remembered for the current browser session.
-- Extended capture to headings, links, small table samples, image/video/audio metadata, already-loaded video caption cues, selected text, and optional bounded lazy-load scrolling with scroll restoration. These snapshots stay local unless the per-message sharing checkbox is selected.
-- Reloaded the unpacked extension in Chrome and confirmed the new Settings page, site-session setting and Add page control. The synthetic local page was captured; its content remained local and the sharing box stayed unchecked.
+- Extended capture to headings, links, small table samples, image/video/audio metadata, already-loaded video caption cues, selected text, and optional bounded lazy-load scrolling with scroll restoration. Attached snapshots are included with Bob messages by default; the Settings toggle can keep them local.
+- Reloaded the unpacked extension in Chrome and confirmed the new Settings page, site-session setting and Add page control. The synthetic local page was captured successfully.
 - Expanded the local WebBrain audit to cover product feature groups, settings sections, tab capture/side-panel gesture flow, agent architecture, permissions/trust and the staged feature roadmap. All current integration tests remain Bob-only; future provider adapters are not enabled in the current validation path.
-- Added optional automatic page following: the Settings toggle requests Chrome's optional `tabs` and HTTP/HTTPS site permissions in response to the user's click; when enabled, active-tab switches and completed navigations add bounded local snapshots to the active chat. Per-message sharing consent remains separate and unchecked. Live Chrome permission-prompt and real-tab-switch validation is still pending.
+- Added optional automatic page following: when enabled, active-tab switches and completed navigations add bounded snapshots to the active chat, using page access granted through Add page or Settings. Live Chrome permission-prompt and real-tab-switch validation is still pending.
 - Added local JSON backup export/import for conversations and captured page sources. Imports merge new chat IDs and preserve existing chats; the backup format does not include Bob Shell credentials. Live browser download/file-picker validation is pending.
 - Refreshed the Bob Shell integration research against IBM's current docs: the installed 1.0.4 CLI is on a support-ending path; IBM's current guidance requires 2.0.9+, and the v2 `bob run` tool-group flags allow a tighter read-only boundary. The docs do not specify a non-interactive image attachment format, so image forwarding remains blocked on a live CLI spike.
 - Added version-aware Bob CLI argument builders: current v2 `bob run` uses Ask mode, cost/turn caps and disables the documented tool groups; v1.0.4 remains supported by its legacy invocation. The v2 command path has synthetic argument/output tests but has not been run against a v2 installation.

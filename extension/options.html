@@ -31,11 +31,18 @@
       </label>
     </fieldset>
     <section class="settings-note settings-control">
+      <label class="settings-toggle" for="include-captured-pages">
+        <span><strong>Include captured pages in Bob messages</strong><span>On by default. When you send a question, all pages attached to this chat go to Bob Shell with it. Turn this off to keep captured pages local.</span></span>
+        <input id="include-captured-pages" type="checkbox" checked>
+      </label>
+      <p>Adding a page attaches it to the chat; it does not ask Bob to answer until you send a message. Captured page context may include visible text plus structured page details.</p>
+    </section>
+    <section class="settings-note settings-control">
       <label class="settings-toggle" for="auto-follow-pages">
-        <span><strong>Automatically follow and capture pages</strong><span>When you switch tabs or navigate, add the loaded page to the current chat without clicking the toolbar. Captured text stays on this device until you include it in a message.</span></span>
+        <span><strong>Automatically follow and capture pages</strong><span>When you switch tabs or navigate, add the loaded page to the current chat without clicking Add page. This requires the same Chrome page access.</span></span>
         <input id="auto-follow-pages" type="checkbox">
       </label>
-      <p id="auto-follow-access">Off. This uses only the temporary access granted by the Bob toolbar button.</p>
+      <p id="auto-follow-access">Off. Add page will ask Chrome for page access when you first use it. Turn this on to capture new pages automatically.</p>
     </section>
     <p class="eyebrow settings-eyebrow">APPEARANCE & FEEDBACK</p>
     <section class="settings-note settings-control">
@@ -123,7 +130,7 @@
     <p id="settings-status" class="status-line" role="status" aria-live="polite">Settings are stored on this device.</p>
     <section class="settings-note">
       <strong>Automatic page access is optional</strong>
-      <p>Turning on automatic capture asks Chrome for access to HTTP and HTTPS pages so the extension can follow tab changes. You can turn it off here or revoke access in Chrome extension settings. Sending any captured content to IBM Bob still requires checking the page-sharing option in the chat.</p>
+      <p>The first Add page action asks Chrome for tabs and HTTP/HTTPS page access so the panel can capture whichever tab is active. Automatic following uses that same access. You can revoke access in Chrome extension settings. Captured page context is included with Bob messages by default; use the setting above to keep it local.</p>
     </section>
   </main>
   <script type="module" src="src/options.js"></script>
