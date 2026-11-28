@@ -1,6 +1,6 @@
 # Bob Shell installation and authentication notes
 
-**Reviewed:** 2026-11-28. Source: user-provided copy of IBM's install page and the current official Bob Shell docs linked below.
+**Reviewed:** 2026-11-28. Sources: user-provided copy of IBM's install page and IBM's current official Bob Shell docs linked below.
 
 ## Relevant prerequisites
 
@@ -23,7 +23,11 @@ The companion loads the secret into its own process environment using a small do
 
 ## Integration implications
 
-`bob run` is documented as a scripting interface with machine-readable output, cost and turn caps, workspace selection, and `--disable-tool-groups`. The local executable on this machine is Bob CLI 1.0.4 and its help exposes a different surface (`--chat-mode`, `--output-format`, `--max-coins`, `--sandbox`, and stdin prompt). The current companion targets this installed interface, with an empty workspace and no browser-control tools, and makes no claim that the documented tool-group/MCP flags apply. Recheck capabilities and command semantics on every Bob upgrade.
+IBM's current docs require Bob Shell 2.0.9 or later and state that 1.x support ends on 6 January 2027. The 2.0.0 upgrade requires a fresh install; there is no automated upgrade path from 1.0.x. The installed executable on this machine is Bob CLI 1.0.4, so the extension currently uses a legacy argument path and should be migrated before that support date.
+
+The current `bob run` docs describe stdin prompts, `--mode ask`, machine-readable JSON/stream JSON output, cost/turn caps, and `--disable-tool-groups`. They also say non-interactive tool calls are pre-approved. For the extension's read-only use, a v2 adapter should explicitly disable `edit,execute,mcp,subagent` and parse the documented result envelope rather than relying on Ask mode alone. Keep the v1 adapter only as a temporary compatibility path and verify it against the exact installed executable.
+
+The non-interactive guide documents `@path` references for project files but does not specify a supported image-input syntax. The changelog mentions automatic resizing of images when images are added to task messages, but it does not establish that the `bob run` interface accepts image attachments. Therefore, image bytes, screenshots, and video frames must not be routed through the companion until a live v2 CLI integration spike verifies the supported input format and read-only flags.
 
 `bob acp` is a persistent stdio JSON-RPC server. It supports the full Bob runtime, including modes, MCP, tools, approvals, and session management. A Chrome native messaging host can bridge the browser extension to that local process without exposing the credential to the browser or opening a loopback HTTP port. This adds native-host installation and protocol-adapter work, but is the leading architecture candidate for a local companion.
 
@@ -35,3 +39,7 @@ Any ACP adapter must pass page context as user data, maintain a workspace trust 
 - [Bob Shell API keys](https://bob.ibm.com/docs/shell/account/api-keys)
 - [Bob Shell non-interactive sessions](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-non-interactive)
 - [Bob Shell ACP integration](https://bob.ibm.com/docs/shell/features/acp)
+- [Bob Shell overview and version support notice](https://bob.ibm.com/docs/shell)
+- [Bob Shell non-interactive sessions](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-non-interactive)
+- [Bob Shell tools and tool-group controls](https://bob.ibm.com/docs/shell/core-concepts/tools)
+- [IBM Bob Shell v2 release notes](https://bob.ibm.com/blog/august-2026-release/)

@@ -37,6 +37,8 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T31 | Origin-based site chat sessions | P1 | T09,T10,T30 | Implemented | Settings mode maps HTTP(S) origins to local conversations; automatic following can capture new origins after optional page access is granted |
 | T32 | Structured page and media metadata capture | P1 | T12,T24 | Partial | Bounded lazy-load scroll can restore position; send headings, links, table samples, image/video/audio metadata and available video captions only with per-message consent; no binaries/transcription |
 | T33 | Optional automatic page following | P1 | T10,T30,T32 | Implemented; live permission flow pending | Settings requests optional `tabs` and HTTP/HTTPS host access only after an explicit user toggle; active-tab changes and completed navigations add bounded local snapshots; message sharing remains separately unchecked |
+| T34 | Bob Shell 2.x companion adapter and read-only tool restrictions | P0 | T02,T07,T08 | Not started | Detect or configure the installed Bob CLI version; support the documented 2.0.9+ `bob run` schema and disable edit/execute/MCP/subagents for browser Q&A; keep a tested migration path from the installed 1.0.4 CLI |
+| T35 | Verified Bob Shell image input | P1 | T24,T34 | Blocked on runtime evidence | Verify image-file input on Bob Shell 2.x before passing page screenshots or downloaded image bytes to the companion; never infer binary support from generic `@file` syntax |
 
 ## Dependency graph
 
@@ -79,6 +81,7 @@ graph TD
  T24 --> T27
  T25 --> T27
  T10 --> T33 --> T32
+ T07 --> T34 --> T35
  T06 --> T28
  T11 --> T28
  T03 --> T30
