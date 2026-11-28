@@ -4,18 +4,18 @@
 
 ## Answer
 
-**No, this project does not implement all WebBrain features yet.** Current scope is a first vertical slice: Chrome side panel, explicit bounded text capture, local conversations, and a local Bob Shell companion. Live plain Bob chat works; page capture is still failing in the user's Chrome. The user has now directed us to target broad WebBrain feature coverage, with Bob Shell as the only provider in the current implementation/test path. Ollama and other user-supplied model providers are future adapter work and will not be used for current tests.
+**No, this project does not implement all WebBrain features yet.** Current scope is a first vertical slice: Chrome side panel, explicit bounded text capture, local conversations, and a local Bob Shell companion. The user confirmed live page capture now works after the action-to-tab binding fix. Multi-page context for one chat is being added. Bob Shell remains the only provider in the implementation/test path; Ollama and other user-supplied providers are future adapter work.
 
 | WebBrain capability group | Bob Browser Agent status | Notes / next decision |
 |---|---|---|
-| Chrome MV3 side panel and action-tab binding | Partial | Panel and action exist; the live screenshot shows the action's tab ID still fails to reach Capture. Fixing the old persisted auto-open behavior and preserving the gesture through `sidePanel.open()` are P0. |
-| Ask/page reading | Partial, currently blocked | Bob plain chat round-trip passed; synthetic page capture failed. Structured links/forms/tables/PDF/AX tools are absent. |
+| Chrome MV3 side panel and action-tab binding | Complete for current flow | The user confirmed the toolbar action now opens against the page they chose, and Capture reads it. Chrome's activeTab grant is still deliberately gesture-bound. |
+| Ask/page reading | Partial | Explicit bounded visible-text capture and Bob contextual Q&A work for one captured page. Multi-page sources per chat are being implemented; structured links/forms/tables/PDF/AX tools are absent. |
 | Browser modes and action tools | Not implemented | No Ask/Act/Dev mode separation or execution tools. User wants parity direction; mutation requires its own permission gate and threat model. |
 | Provider and model settings | Not implemented | Bob Shell is the only active runtime through the companion. Add a provider interface and settings foundation; exercise Bob only. Later model adapters, including Ollama, stay disabled/out of present test scope. |
 | Streaming, Stop and long-run lifecycle | Not implemented | Companion returns a complete answer; no streaming, cancellation, run recovery or context compaction. |
 | Plan review, agent loop, progress and completion checks | Not implemented | No structured planner, tool loop, review card, progress ledger or completion verifier. |
 | Vision, screenshots and media | Not implemented | No screenshots, PDF/image reader, recording or transcription. |
-| Conversations and export | Partial | Multiple local conversations and delete-all exist. No per-tab scoping, export/import, migration, or durable run recovery. Companion also retains bounded text history locally. |
+| Conversations and export | Partial | Multiple local conversations and delete-all exist. The new design keeps a chat continuous across tabs and holds up to four captured sources per chat in browser-session storage. WebBrain instead maps chat/history to the current tab (`sidepanel.js` tab activation and `tabChat:<tabId>` session mirror around line 2610). It restores tab-specific sessions when switching tabs; it does not make every visited page a source in one chat by default. Export/import, migration, and durable run recovery remain absent. Companion also retains bounded text history locally. |
 | Settings taxonomy | Partial | No settings page. Missing model/connection, display, privacy, permissions, budgets, memory, skills, integrations, offline and advanced settings. |
 | User memory and sync | Not implemented | Chat history is not explicit preference memory. No local memory controls, remote recall, or sync. |
 | Saved workflows and teaching | Not implemented | No saved/recorded reusable workflow format. |
@@ -33,9 +33,9 @@ The WebBrain Chrome manifest requests broad capabilities including `debugger`, c
 
 ## Future sequencing
 
-1. Fix and live-verify toolbar tab binding and page capture with Bob page context (P0).
-2. Add regression coverage for action timing, stale/closed tabs, permission denial and capture-to-chat consent (P0).
-3. Add structured Ask tools, streaming/cancel, tab-scoped conversation state, export/delete and first settings page (P1).
+1. Keep the verified toolbar binding and capture flow; add active-tab changes and a source list so multiple pages can join one chat only through explicit capture (P0).
+2. Add regression coverage for action timing, tab switching/navigation, stale tabs, permission denial and capture-to-chat consent (P0).
+3. Add structured Ask tools, streaming/cancel, export/delete and first settings page (P1). WebBrain's per-tab isolation remains a reference pattern; this product intentionally allows user-selected cross-tab sources in one chat.
 4. Add explicit memory/storage options and Bob Hive/MCP contract work (P1, opt-in).
 5. Add mode/tier design, tool permissions, plan review and browser-action agent only after threat-model review (P2).
 6. Add workflows, skills, schedules/watches, vision/media and remaining settings in independent epics (P2-P3).

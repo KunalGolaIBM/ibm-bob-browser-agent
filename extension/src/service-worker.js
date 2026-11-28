@@ -17,7 +17,7 @@ chrome.action.onClicked.addListener((tab) => {
   if (!tab?.id) return;
   // Keep open() in the original action gesture. Awaiting storage first can
   // expire Chrome's user-gesture token and make the panel open a no-op.
-  chrome.storage.session.set({ captureTargetTabId: tab.id }).catch((error) => {
+  chrome.storage.session.set({ captureTargetTabId: tab.id, captureTargetGestureId: crypto.randomUUID() }).catch((error) => {
     console.error('Could not save the selected capture tab:', error);
   });
   chrome.sidePanel.open({ tabId: tab.id }).catch((error) => {

@@ -6,9 +6,9 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 |---|---|---:|---|---|---|
 | T01 | Product, threat model and data-flow baseline | P0 | — | Complete | Read-only MVP and initial local Bob flow documented |
 | T02 | Bob Shell runtime spike and Native Messaging choice | P0 | T01 | Complete | Harmless request round-trip passed through the local companion; key stays companion-side |
-| T03 | MV3 panel shell and side-panel action handling | P0 | T01 | Partial | Chrome loads the unpacked extension; toolbar action must retain the tab ID and invoke `sidePanel.open()` synchronously |
-| T04 | Active-tab capture and local preview | P0 | T03 | Failing in Chrome | Synthetic test page capture shows title/origin/text locally, with no Bob call |
-| T05 | Per-message page-sharing consent and Bob contextual Q&A | P0 | T02,T04 | Partial | Checkbox defaults off; checked Bob request answers synthetic page question; unchecked request contains no page text |
+| T03 | MV3 panel shell and side-panel action handling | P0 | T01 | Complete | User confirmed toolbar action opens the panel with the correct active tab bound |
+| T04 | Active-tab capture and local preview | P0 | T03 | Complete | User confirmed Chrome captures the active synthetic page after clicking the Bob toolbar icon |
+| T05 | Per-message page-sharing consent and Bob contextual Q&A | P0 | T02,T04 | In progress | Multi-page list is per chat; sharing defaults off; captured source set is sent only when checked |
 | T06 | Chrome regression harness for permissions and gesture timing | P0 | T03,T04 | Not started | Verifies action event ordering, tab binding, stale tabs, access denial and send-consent behavior |
 | T07 | Bob runtime security boundary review | P0 | T02,T05 | In progress | Document what the installed Bob CLI can execute/access, what is sent upstream, and the allowed data class for page context |
 | T08 | Conversational shell hardening | P0 | T02,T03 | Partial | Connection state, timeout, cancellation/error recovery, draft retention and request bounds verified |
@@ -33,6 +33,7 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T27 | Optional integrations: media, CAPTCHA, cloud bridge, tab recording, new-tab page | P3 | T20,T23,T24,T25 | Not started | Independent security-reviewed epics; default off and permissions justified per feature |
 | T28 | Firefox/Edge and platform packaging | P3 | T03,T06,T11,T18 | Not started | Browser-specific API adapter, native host per OS and automated browser compatibility matrix |
 | T29 | Git/GitHub source control | P0 | — | Complete | Small signed commits created with `git ibmoss`; remote push verified |
+| T30 | Multi-page chat context and animated source UX | P0 | T03,T05 | In progress | Tab change is surfaced; toolbar gesture gates capture; up to four pages persist in session storage per chat and can be removed individually; reduced-motion-aware transitions |
 
 ## Dependency graph
 
@@ -76,6 +77,8 @@ graph TD
  T25 --> T27
  T06 --> T28
  T11 --> T28
+ T03 --> T30
+ T05 --> T30
 ```
 
 ## Iteration plan

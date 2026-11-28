@@ -28,7 +28,13 @@ Page reading is not one capture function. WebBrain combines:
 - Specialized readers for PDFs, selected text, downloads, images, tables and page structure.
 - Bounded results, continuation windows and explicit untrusted-page boundaries so long pages fit the model context and page instructions are not treated as trusted system instructions.
 
-This architecture explains the current capture defect in this project: the extension panel currently queries the active tab after focus has moved into Chrome's side panel, and the toolbar handler awaits storage before calling `sidePanel.open()`. We will use the exact behavioral lessons (capture the action's `tab` object and call `open()` synchronously) while writing our own implementation. We should not copy their code.
+This architecture explains the capture defect that was observed earlier in this project: querying the focused tab from a side panel can target the wrong tab, and awaiting work before `sidePanel.open()` can lose Chrome's user gesture. We applied the behavioral lessons in our own action handler (capture the action's `tab` object and call `open()` synchronously); the user has since confirmed capture works.
+
+## Tab identity and conversation sessions
+
+WebBrain treats the active browser tab as the conversation scope in its normal side panel. The panel initializes `currentTabId`, listens to `chrome.tabs.onActivated`, and switches rendered state through `switchToTab`. Its session mirror uses keys such as `tabChat:<tabId>` (`sidepanel.js` around line 2610), while history records are mapped per tab (`chatHistoryRecordIdsByTab` around line 3591). This means switching tabs normally restores that tab's own chat. It does not automatically append every visited page to one shared conversation.
+
+For this project, the requested workflow is intentionally different: a chat remains the same across tabs, and the user can explicitly add up to four captured page snapshots as sources. Those snapshots live in `chrome.storage.session` per chat, disappear when the browser session ends, stay local by default, and are sent to Bob Shell only when the per-message sharing checkbox is selected. A tab switch or same-tab navigation marks the page as needing a fresh toolbar gesture before capture; the extension does not request broad host permissions or silently read the page.
 
 ## User-visible feature inventory
 

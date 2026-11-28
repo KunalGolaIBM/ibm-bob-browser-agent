@@ -35,11 +35,14 @@
       <div class="context-icon" aria-hidden="true">↗</div>
       <div class="context-details">
         <strong id="context-heading">Current page</strong>
-        <span id="page-title">No page captured</span>
-        <span id="page-origin" class="muted"></span>
+        <span id="page-title">Open a page to add it</span>
+        <span id="page-origin" class="muted">Switch tabs, then click the Bob toolbar icon</span>
       </div>
-      <button id="capture" class="secondary-button">Capture</button>
-      <button id="remove-context" class="icon-button remove-context" aria-label="Remove captured page" title="Remove captured page" hidden>×</button>
+      <button id="capture" class="secondary-button">Add page</button>
+    </section>
+    <section id="source-section" class="source-section" aria-label="Pages in this chat" hidden>
+      <div class="source-heading"><strong id="source-count">Pages in this chat</strong><button id="clear-context" class="text-button">Clear</button></div>
+      <div id="source-list" class="source-list"></div>
     </section>
     <p id="status" class="status-line" role="status" aria-live="polite">Capture a page or ask Bob a question.</p>
 
@@ -53,8 +56,8 @@
 
   <form id="composer" class="composer">
     <div id="context-sharing" class="context-sharing" hidden>
-      <label><input id="include-page" type="checkbox"><span>Include captured page text in this message</span></label>
-      <span id="sharing-origin" class="sharing-origin"></span>
+      <label><input id="include-page" type="checkbox"><span id="sharing-label">Include captured pages in this message</span></label>
+      <span id="sharing-origin" class="sharing-origin">Page text stays local until you check this.</span>
     </div>
     <label class="sr-only" for="question">Message IBM Bob</label>
     <textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea>
