@@ -163,7 +163,7 @@ See [the threat model](docs/security/THREAT_MODEL.md) for the current boundaries
 ## Current limitations
 
 - Bob Shell v2 argument construction is implemented and contract-tested, but only the installed v1.0.4 runtime has been used live. Verify the v2 read-only tool-group configuration against a current Bob Shell installation before release.
-- A Bob Shell local-MCP smoke test registered a disposable tool, but Bob made zero tool calls. Bob Shell use of Bob Hive is not verified; extension Settings MCP connections are separate.
+- A Bob Shell local-MCP smoke test initialized/listed a disposable tool and emitted a tool request, but the server received zero `tools/call` requests even when the tool was explicitly allowed. Bob Shell use of Bob Hive is not verified; extension Settings MCP connections are separate.
 - Binary image analysis, screenshot forwarding, video-frame extraction, audio capture, and generated transcription are not implemented.
 - Bob Hive registration, project selection, shared research publishing, OAuth, and stdio MCP transports are not implemented. The Streamable HTTP client passes protocol tests against a synthetic server; the supplied internal Bob Hive hostname did not resolve in this environment, so live discovery and registration tools are unknown.
 - Memory is local to the browser profile and companion. Remote storage, shared team projects, and local-folder/VM storage adapters are roadmap work.

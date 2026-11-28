@@ -34,7 +34,7 @@ If the server has registration tools, show them only when they are actually adve
 
 ## Bob Shell relationship
 
-This extension's companion makes direct MCP requests rather than writing into Bob Shell's global `~/.bob/settings/mcp.json` or a project's `.bob/mcp.json`. That keeps extension-managed access separate from the user's Bob Shell configuration. A disposable project MCP config was recognized by the local `bob mcp add` command, but the model did not call the synthetic tool; the Bob Shell integration path remains unverified. The page-Q&A invocation excludes configured MCP servers, and we do not pass the Settings connector credentials into Bob. The extension's direct MCP calls require confirmation every time.
+This extension's companion makes direct MCP requests rather than writing into Bob Shell's global `~/.bob/settings/mcp.json` or a project's `.bob/mcp.json`. That keeps extension-managed access separate from the user's Bob Shell configuration. A disposable project MCP config was recognized by local Bob Shell; it initialized and listed a localhost fixture tool and emitted a `use_mcp_tool` request, but the fixture received no `tools/call`, even with its tool explicitly allowed. The Bob Shell invocation path remains unverified. The page-Q&A invocation excludes configured MCP servers, and we do not pass the Settings connector credentials into Bob. The extension's direct MCP calls require confirmation every time.
 
 The Bob Shell CLI remains a separate chat provider. Its current v2 `bob run` documentation includes tool groups and explicit disable flags; the companion v2 command builder disables all documented tool groups for page Q&A. The installed local v1.0.4 has no equivalent verified tool-group boundary.
 
