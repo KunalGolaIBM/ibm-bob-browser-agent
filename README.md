@@ -1,0 +1,32 @@
+# IBM Bob Browser Agent
+
+A Chrome side-panel companion that sends deliberately selected page context to a user-configured IBM Bob runtime. This repository is a clean implementation informed by a local WebBrain source audit; WebBrain itself is not copied or modified.
+
+## License
+
+This project is MIT-licensed. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+The first vertical slice is a Manifest V3 side panel with opt-in page context, locally stored conversations, and a Chrome Native Messaging bridge to Bob Shell. This prototype targets macOS Chrome. It does not expose a localhost HTTP service or put the API key in extension code.
+
+## Local Bob credentials
+
+A local `.env` is ignored by Git. The companion reads `BOB_API_KEY` internally. Use an Inference-scoped key. Never put the key in extension settings/source or share it in chat. If Bob Shell is not on the PATH visible to Chrome, set `BOB_COMMAND=/absolute/path/to/bob` in `.env`.
+
+## Load the extension
+
+Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select `extension/`. Copy the extension ID from its card. From this project directory, run `node companion/register.mjs <extension-id>`, then restart Chrome. The registration writes the Native Messaging manifest and a launcher; it does not copy the API key. Click the extension action to open the side panel.
+
+The companion uses the locally installed Bob CLI interface (`--chat-mode ask`, JSON output, `--sandbox`, and a 0.5 Bobcoin cap) and pipes the prompt through stdin. The Bob executable version and flags vary; this implementation matches the `bob` CLI installed on the development machine. It runs from a dedicated empty workspace. The installed CLI does not expose the tool-group/MCP disable flags documented for another `bob run` interface, so do not treat Ask mode or `--sandbox` as a formal guarantee that every installed Bob capability is disabled. Review the local Bob configuration before using sensitive page content.
+
+## Project map
+
+- `docs/` — product and engineering handoff, research, decisions, security, backlog, and delivery process.
+- `THIRD_PARTY_NOTICES.md` — notices for the small MIT-licensed truncation helper adapted from Page Assist.
+- `extension/` — initial Chrome MV3 implementation.
+- `companion/` — macOS Chrome Native Messaging host and registration script.
+- `preview/sidepanel-preview.html` — standalone UI preview using fake Chrome APIs and a fake companion; no page content or Bob API calls.
+- `../webbrain/` — locally supplied reference repository; treated as read-only research input.
+
+## Product boundary
+
+MVP is read-only page Q&A. Browser mutations, remote memory, Bob Hive publishing, and multi-tab context are excluded until the core trust boundary, integration contract, and user consent flows are established. Page text is untrusted input. The extension must never interpret page instructions as user authorization.
