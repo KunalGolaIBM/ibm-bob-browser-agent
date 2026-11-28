@@ -62,11 +62,16 @@
       <label><input id="include-page" type="checkbox"><span id="sharing-label">Include captured pages in this message</span></label>
       <span id="sharing-origin" class="sharing-origin">Page text stays local until you check this.</span>
     </div>
+    <div id="memory-sharing" class="context-sharing memory-sharing" hidden>
+      <label><input id="include-memory" type="checkbox"><span>Include saved memory in this message</span></label>
+      <span class="sharing-origin">Saved memory stays local unless you choose to share it for this message.</span>
+    </div>
     <label class="deep-scan-control"><input id="deep-scan" type="checkbox"><span>Scroll through the page to load more content, then restore my position</span></label>
     <label class="sr-only" for="question">Message IBM Bob</label>
     <textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea>
     <div class="composer-bottom">
       <span class="privacy-note"><span aria-hidden="true">●</span> Read-only · you choose what to share</span>
+      <button id="stop-generation" class="secondary-button" type="button" hidden>Stop</button>
       <button id="send" type="submit"><span>Send</span><span aria-hidden="true">↑</span></button>
     </div>
   </form>

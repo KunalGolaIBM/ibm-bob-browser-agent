@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildBobArguments, parseBobAnswer, parseBobVersion } from '../companion/bob-cli.mjs';
+import { buildBobArguments, parseBobAnswer, parseBobStreamAnswer, parseBobStreamEvent, parseBobVersion } from '../companion/bob-cli.mjs';
 
 test('detects both legacy and current Bob Shell version strings', () => {
   assert.deepEqual(parseBobVersion('1.0.4'), { major: 1, minor: 0, patch: 4, text: '1.0.4' });
@@ -11,7 +11,7 @@ test('detects both legacy and current Bob Shell version strings', () => {
 test('builds a bounded Bob Shell v2 read-only command without adding prompt text to argv', () => {
   const args = buildBobArguments(parseBobVersion('2.0.9'), { maxCost: '0.25', maxTurns: '4' });
   assert.deepEqual(args, [
-    'run', '--mode', 'ask', '--format', 'json', '--max-cost', '0.25', '--max-turns', '4',
+    'run', '--mode', 'ask', '--format', 'stream-json', '--max-cost', '0.25', '--max-turns', '4',
     '--disable-tool-groups', 'read,edit,execute,browser,mcp,skill,todo,subagent,mode',
   ]);
   assert.ok(!args.includes('page content'));
@@ -19,9 +19,31 @@ test('builds a bounded Bob Shell v2 read-only command without adding prompt text
 
 test('retains the installed Bob Shell v1 invocation and parses both output formats', () => {
   assert.deepEqual(buildBobArguments(parseBobVersion('1.0.4')), [
-    '--chat-mode', 'ask', '--output-format', 'json', '--max-coins', '0.5', '--sandbox', '--prompt', '',
+    '--chat-mode', 'ask', '--output-format', 'stream-json', '--max-coins', '0.5', '--sandbox',
+    '--allowed-mcp-server-names', '__ibm_bob_browser_agent_no_mcp__', '--prompt', '',
   ]);
   assert.equal(parseBobAnswer('{"last_message":"Bob answer"}'), 'Bob answer');
   assert.equal(parseBobAnswer('---output---\nLegacy answer\n---output---'), 'Legacy answer');
   assert.throws(() => parseBobAnswer('{}'), /incomplete/);
+});
+
+test('Bob stream-json forwards assistant deltas and excludes reasoning/tool events', () => {
+  const assistant = JSON.stringify({ type: 'message', role: 'assistant', content: 'Hello ', delta: 'Hello ' });
+  const reasoning = JSON.stringify({ type: 'message', role: 'assistant', isReasoning: true, content: 'private reasoning', delta: 'private reasoning' });
+  const tool = JSON.stringify({ type: 'tool_use', tool_name: 'read_file' });
+  const final = JSON.stringify({ type: 'message', role: 'assistant', content: 'world', delta: 'world' });
+  assert.deepEqual(parseBobStreamEvent(assistant), { delta: 'Hello ' });
+  assert.equal(parseBobStreamEvent(reasoning), null);
+  assert.equal(parseBobStreamEvent(tool), null);
+  const stream = [assistant, reasoning, tool, final, JSON.stringify({ type: 'result', status: 'success' })].join('\n');
+  assert.equal(parseBobStreamAnswer(stream), 'Hello world');
+  assert.equal(parseBobAnswer(stream), 'Hello world');
+});
+
+test('Bob stream output removes known CLI warning and completion bookkeeping', () => {
+  const warning = 'The --prompt (-p) flag has been deprecated and will be removed in a future version. Please use a positional argument for your prompt. See bob-shell --help for more information. ';
+  const marker = ' [using tool attempt_completion: Successfully completed | Cost: 0.05]';
+  const line = JSON.stringify({ type: 'message', role: 'assistant', delta: `${warning}STREAM PASS${marker}`, content: `${warning}STREAM PASS${marker}` });
+  assert.deepEqual(parseBobStreamEvent(line), { delta: 'STREAM PASS' });
+  assert.equal(parseBobStreamAnswer(line), 'STREAM PASS');
 });

@@ -4,6 +4,7 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 const MAX_CHATS = 500;
 const MAX_MESSAGES = 500;
 const MAX_PAGE_TEXT = 12_000;
+const MAX_SAVED_MEMORY = 12_000;
 
 function boundedText(value, max) {
   return typeof value === 'string' ? value.slice(0, max) : '';
@@ -29,7 +30,7 @@ function sanitizePage(page) {
   };
 }
 
-export function createBackup({ conversations = [], conversationMode = 'multi-page', siteConversationIds = {}, pageContexts = {} } = {}) {
+export function createBackup({ conversations = [], conversationMode = 'multi-page', siteConversationIds = {}, pageContexts = {}, savedMemory = '' } = {}) {
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -38,6 +39,7 @@ export function createBackup({ conversations = [], conversationMode = 'multi-pag
     siteConversationIds,
     conversations,
     pageContexts,
+    savedMemory: boundedText(savedMemory, MAX_SAVED_MEMORY),
   };
 }
 
@@ -71,15 +73,20 @@ export function parseBackup(source) {
       if (typeof id === 'string' && importedIds.has(id) && /^https?:\/\//i.test(origin)) siteConversationIds[origin] = id;
     }
   }
-  return { conversations, pageContexts, siteConversationIds };
+  return { conversations, pageContexts, siteConversationIds, savedMemory: boundedText(data.savedMemory, MAX_SAVED_MEMORY) };
 }
 
-export function mergeBackup(existingConversations, existingPageContexts, backup) {
+export function mergeBackup(existingConversations, existingPageContexts, backup, existingSavedMemory = '') {
   const knownIds = new Set((Array.isArray(existingConversations) ? existingConversations : []).map((chat) => chat?.id));
   const imported = backup.conversations.filter((chat) => !knownIds.has(chat.id));
   const pageContexts = { ...(existingPageContexts && typeof existingPageContexts === 'object' ? existingPageContexts : {}) };
   for (const chat of imported) {
     if (backup.pageContexts[chat.id]) pageContexts[chat.id] = backup.pageContexts[chat.id];
   }
-  return { conversations: [...(existingConversations || []), ...imported], pageContexts, importedCount: imported.length };
+  return {
+    conversations: [...(existingConversations || []), ...imported],
+    pageContexts,
+    savedMemory: boundedText(existingSavedMemory, MAX_SAVED_MEMORY) || boundedText(backup.savedMemory, MAX_SAVED_MEMORY),
+    importedCount: imported.length,
+  };
 }

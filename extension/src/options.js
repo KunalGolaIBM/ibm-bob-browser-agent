@@ -178,7 +178,7 @@ async function refreshAutoFollow() {
 }
 
 async function loadSettings() {
-  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile', 'appearancePreferences']);
+  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile', 'appearancePreferences', 'savedMemory']);
   const mode = normalizeConversationMode(stored.conversationMode);
   for (const radio of radios) radio.checked = radio.value === mode;
   if (stored.mcpServerProfile) {
@@ -190,8 +190,31 @@ async function loadSettings() {
   document.querySelector('#theme-preference').value = preferences.theme;
   document.querySelector('#animations-preference').checked = preferences.animations;
   document.querySelector('#sounds-preference').checked = preferences.sounds;
+  document.querySelector('#saved-memory').value = typeof stored.savedMemory === 'string' ? stored.savedMemory.slice(0, 12_000) : '';
   await refreshAutoFollow();
 }
+
+document.querySelector('#save-memory').addEventListener('click', async () => {
+  const savedMemory = document.querySelector('#saved-memory').value.slice(0, 12_000).trim();
+  try {
+    await chrome.storage.local.set({ savedMemory });
+    document.querySelector('#memory-status').textContent = savedMemory
+      ? `Saved on this device (${savedMemory.length.toLocaleString()} characters). Sharing remains off by default.`
+      : 'Memory is empty. Nothing will be sent with messages.';
+  } catch (error) {
+    document.querySelector('#memory-status').textContent = `Could not save memory: ${error.message}`;
+  }
+});
+
+document.querySelector('#clear-memory').addEventListener('click', async () => {
+  document.querySelector('#saved-memory').value = '';
+  try {
+    await chrome.storage.local.set({ savedMemory: '' });
+    document.querySelector('#memory-status').textContent = 'Saved memory cleared from this device.';
+  } catch (error) {
+    document.querySelector('#memory-status').textContent = `Could not clear memory: ${error.message}`;
+  }
+});
 
 async function saveAppearancePreferences() {
   const appearancePreferences = normalizePreferences({
@@ -242,7 +265,7 @@ chrome.permissions.onRemoved.addListener(() => {
 document.querySelector('#export-backup').addEventListener('click', async () => {
   try {
     const [local, session] = await Promise.all([
-      chrome.storage.local.get(['conversations', 'conversationMode', 'siteConversationIds']),
+      chrome.storage.local.get(['conversations', 'conversationMode', 'siteConversationIds', 'savedMemory']),
       chrome.storage.session.get('pageContexts'),
     ]);
     const backup = createBackup({
@@ -250,6 +273,7 @@ document.querySelector('#export-backup').addEventListener('click', async () => {
       conversationMode: local.conversationMode,
       siteConversationIds: local.siteConversationIds || {},
       pageContexts: session.pageContexts || {},
+      savedMemory: local.savedMemory || '',
     });
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -258,7 +282,7 @@ document.querySelector('#export-backup').addEventListener('click', async () => {
     link.download = `ibm-bob-browser-agent-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1_000);
-    backupStatus.textContent = 'Backup downloaded. Store it somewhere private; it includes captured page text.';
+    backupStatus.textContent = 'Backup downloaded. Store it somewhere private; it includes captured page text and saved memory.';
   } catch (error) {
     backupStatus.textContent = `Could not export chats: ${error.message}`;
   }
@@ -272,17 +296,17 @@ backupFile.addEventListener('change', async () => {
   try {
     const backup = parseBackup(await file.text());
     const [local, session] = await Promise.all([
-      chrome.storage.local.get(['conversations', 'siteConversationIds']),
+      chrome.storage.local.get(['conversations', 'siteConversationIds', 'savedMemory']),
       chrome.storage.session.get('pageContexts'),
     ]);
-    const merged = mergeBackup(local.conversations || [], session.pageContexts || {}, backup);
+    const merged = mergeBackup(local.conversations || [], session.pageContexts || {}, backup, local.savedMemory || '');
     const origins = { ...(local.siteConversationIds || {}) };
     const knownIds = new Set(merged.conversations.map((chat) => chat.id));
     for (const [origin, id] of Object.entries(backup.siteConversationIds)) {
       if (knownIds.has(id) && !origins[origin]) origins[origin] = id;
     }
     await Promise.all([
-      chrome.storage.local.set({ conversations: merged.conversations, siteConversationIds: origins }),
+      chrome.storage.local.set({ conversations: merged.conversations, siteConversationIds: origins, savedMemory: merged.savedMemory }),
       chrome.storage.session.set({ pageContexts: merged.pageContexts }),
     ]);
     backupStatus.textContent = merged.importedCount

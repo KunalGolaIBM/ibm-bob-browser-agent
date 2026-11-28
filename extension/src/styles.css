@@ -119,6 +119,10 @@ body[data-animations="off"] *, body[data-animations="off"] *::before, body[data-
 .portability-card { margin-top: 14px; }
 .portability-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .portability-card .status-line { margin-bottom: 0; }
+.memory-card { margin-top: 14px; }
+.memory-card textarea { width: 100%; margin-top: 10px; border: 1px solid var(--border); border-radius: 7px; padding: 9px; background: var(--card); color: CanvasText; font: inherit; font-size: 11px; resize: vertical; }
+.memory-label { display: block; margin-top: 12px; font-weight: 600; }
+.memory-sharing { background: color-mix(in srgb, var(--blue) 7%, Canvas); border-color: color-mix(in srgb, var(--blue) 24%, var(--border)); }
 .mcp-card { margin-top: 14px; }
 .mcp-form, .mcp-tool-list, .mcp-call-panel { display: grid; gap: 10px; margin-top: 12px; }
 .mcp-form label, .mcp-call-panel label { display: grid; gap: 5px; font-size: 11px; font-weight: 600; }

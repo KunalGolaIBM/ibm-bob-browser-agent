@@ -59,6 +59,17 @@
       </div>
       <p id="backup-status" class="status-line" role="status" aria-live="polite">Backups are created on this device.</p>
     </section>
+    <section class="settings-note memory-card">
+      <strong>Saved personal context</strong>
+      <p>This note stays in this Chrome profile and is included in backups. It is never sent unless you check “Include saved memory” for a message. Keep it general and avoid passwords or secrets.</p>
+      <label class="memory-label" for="saved-memory">Memory note (up to 12,000 characters)</label>
+      <textarea id="saved-memory" rows="7" maxlength="12000" placeholder="Preferences or background Bob may use when you explicitly include it…"></textarea>
+      <div class="portability-actions">
+        <button id="save-memory" class="secondary-button" type="button">Save memory</button>
+        <button id="clear-memory" class="secondary-button" type="button">Clear memory</button>
+      </div>
+      <p id="memory-status" class="status-line" role="status" aria-live="polite">Memory is stored on this device.</p>
+    </section>
     <section class="settings-note mcp-card">
       <strong>Connect an MCP server</strong>
       <p>Discover tools from Bob Hive or another Streamable HTTP MCP server. Credentials are sent to the local companion for this connection and are not saved in extension storage.</p>

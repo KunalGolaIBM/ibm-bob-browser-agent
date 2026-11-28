@@ -14,7 +14,7 @@ IBM’s Bob Shell documentation describes an AI command-line agent, interactive 
 
 IBM also documents `bob acp` as a persistent stdio JSON-RPC server. ACP gives the client ownership of the UI and tool permission prompts while Bob owns model access, tools, MCP, and execution. An ACP client must handle authentication, workspace trust, tool approvals, and session lifecycle. The extension cannot speak the local process stdio directly, so the leading design is Chrome Native Messaging -> native Node host -> Bob ACP. This avoids a listening HTTP bridge, but adds per-machine native-host installation and extension-ID registration. T02 must verify the exact ACP client protocol and map approvals safely.
 
-IBM documents Bob Shell MCP client config for stdio and Streamable HTTP. This is how Bob consumes tools; it is not itself evidence that a browser extension can call a public Bob chat REST API. We have not found a documented general-purpose hosted Bob inference API in this pass.
+IBM documents Bob Shell MCP client config for stdio and Streamable HTTP. This is how Bob consumes tools; it is separate from this extension's direct MCP settings connector and is not itself evidence that a browser extension can call a public Bob chat REST API. A disposable v1.0.4 test added a project MCP server, but the model made zero calls to its tool; invocation remains unverified. We have not found a documented general-purpose hosted Bob inference API in this pass.
 
 ## Integration recommendation
 

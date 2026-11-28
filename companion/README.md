@@ -30,23 +30,25 @@ Request:
 {"type":"chat","requestId":"request-uuid","conversationId":"conversation-uuid","text":"Question","page":{"title":"...","url":"https://...","capturedAt":"...","selectedText":"...","text":"..."}}
 ```
 
-Responses:
+Responses (the host may emit multiple `delta` messages before the final answer):
 
 ```json
 {"type":"status","requestId":"request-uuid","state":"started"}
+{"type":"delta","requestId":"request-uuid","text":"Partial response"}
 {"type":"answer","requestId":"request-uuid","conversationId":"conversation-uuid","answer":"..."}
+{"type":"cancelled","requestId":"request-uuid"}
 ```
 
 Errors return `{ "type":"error", "requestId":"...", "error":"..." }`. A `ping` request returns a `status` with `state: "ready"`.
 
-The companion runs one local Bob CLI process per user request with `--chat-mode ask`, JSON output, a 0.5 Bobcoin cap, `--sandbox`, and a dedicated empty working directory. It supplies the question and optional bounded page context on stdin, never in command arguments. The API key is loaded from `.env` into the child process environment. It is never returned to the extension or logged. The installed CLI does not expose the `bob run`, `--max-turns`, `--disable-tool-groups`, or `--disable-mcp` options documented for another interface; do not assume Ask mode and `--sandbox` disable all tools. Review the installed Bob configuration before sharing sensitive page content.
+The companion runs one local Bob CLI process per user request with Ask mode, stream-JSON output, a 0.5 Bobcoin cap, `--sandbox`, and a dedicated empty working directory. The v1 adapter supplies a synthetic MCP allowlist so the browser Q&A task cannot see MCP servers configured elsewhere in Bob Shell. The v2 adapter disables the documented tool groups. The question and optional bounded page context go over stdin, never in command arguments. The API key is loaded from `.env` into the child process environment. It is never returned to the extension or logged.
 
 Conversation user/assistant text is stored locally at `companion/data/conversations.json` with restrictive file permissions. Page text is not persisted by the companion. Delete that file to remove companion-side chat context.
 
 ## Safety and current limitations
 
-- The host has no browser-control tools. Bob's `Ask` mode, `--sandbox`, and empty workspace are defense-in-depth measures, not a formal guarantee that all tools are disabled. Review Bob's installed tool configuration before using this for sensitive page content.
-- IBM's current `bob run` documentation describes an interface with tool-group and MCP disable flags, but the local `bob` 1.0.4 CLI exposes a different command surface. This companion targets the locally installed interface and must be revalidated when the CLI changes.
+- The host has no browser-control tools. The local v1 CLI accepts `--allowed-mcp-server-names`; the current v2 invocation disables all documented tool groups. Revalidate these restrictions when upgrading Bob Shell.
+- The extension's direct MCP Settings connector is separate from Bob Shell MCP. A disposable local server was listed in a Bob project config, but the model did not invoke its tool. Do not claim Bob Shell MCP integration until a tool-call smoke test passes.
 - This prototype supports macOS Chrome only. It requires extension-ID registration and a Chrome restart.
 - Requests are bounded, but page prompt injection cannot be made impossible. Page text is labeled untrusted and the companion exposes no browser actions.
-- No prompt was sent and no paid inference call was made while implementing this host.
+- Development smoke prompts use a small cost cap and contain no captured page text.

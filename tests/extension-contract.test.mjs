@@ -38,15 +38,19 @@ test('backup import validates its format, bounds captured pages, and merges with
     conversations: [{ id: 'imported-chat', title: 'Research', messages: [{ role: 'user', text: 'Question' }] }],
     siteConversationIds: { 'https://example.test': 'imported-chat' },
     pageContexts: { 'imported-chat': [{ id: 'page', title: 'Source', url: 'https://example.test/article', text: 'Captured text' }] },
+    savedMemory: 'Use concise bullet points.',
   });
   const parsed = parseBackup(JSON.stringify(backup));
   assert.equal(parsed.conversations[0].title, 'Research');
   assert.equal(parsed.pageContexts['imported-chat'][0].text, 'Captured text');
   assert.equal(parsed.siteConversationIds['https://example.test'], 'imported-chat');
+  assert.equal(parsed.savedMemory, 'Use concise bullet points.');
   const merged = mergeBackup([{ id: 'existing-chat', title: 'Keep me' }], { 'existing-chat': [] }, parsed);
   assert.equal(merged.importedCount, 1);
   assert.equal(merged.conversations[0].id, 'existing-chat');
   assert.equal(merged.pageContexts['imported-chat'].length, 1);
+  assert.equal(merged.savedMemory, 'Use concise bullet points.');
+  assert.equal(mergeBackup([], {}, parsed, 'Existing local memory').savedMemory, 'Existing local memory');
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, format: 'wrong' })), /supported/);
   assert.throws(() => parseBackup('x'.repeat(MAX_BACKUP_BYTES + 1)), /5 MB/);
   assert.equal(backup.format, BACKUP_FORMAT);

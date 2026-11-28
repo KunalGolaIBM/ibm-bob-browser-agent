@@ -8,6 +8,7 @@ const statusEl = $('#status');
 const messagesEl = $('#messages');
 const captureButton = $('#capture');
 const sendButton = $('#send');
+const stopButton = $('#stop-generation');
 const questionEl = $('#question');
 const hostName = 'com.ibm.bob_browser_agent';
 let nativePort = null;
@@ -24,6 +25,7 @@ let conversationMode = CONVERSATION_MODES.MULTI_PAGE;
 let siteConversationIds = {};
 let autoFollowPages = false;
 let appearancePreferences = { theme: 'system', animations: true, sounds: false };
+let savedMemory = '';
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
 const pending = new Map();
 const autoCaptureInFlight = new Set();
@@ -93,6 +95,7 @@ async function persistPageContexts() {
 }
 async function restorePageContext() {
   $('#include-page').checked = false;
+  $('#include-memory').checked = false;
   const stored = await chrome.storage.session.get('pageContexts');
   const contexts = stored.pageContexts && typeof stored.pageContexts === 'object' ? stored.pageContexts : {};
   capturedPages = Array.isArray(contexts[conversationId]) ? contexts[conversationId].slice(-MAX_CAPTURED_PAGES) : [];
@@ -156,8 +159,10 @@ async function clearCaptured() {
   await persistPageContexts();
 }
 async function load() {
-  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages', 'appearancePreferences']);
+  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages', 'appearancePreferences', 'savedMemory']);
   appearancePreferences = applyPreferences(document.body, state.appearancePreferences);
+  savedMemory = typeof state.savedMemory === 'string' ? state.savedMemory.slice(0, 12_000) : '';
+  $('#memory-sharing').hidden = !savedMemory;
   conversations = state.conversations || [];
   conversationMode = normalizeConversationMode(state.conversationMode);
   siteConversationIds = state.siteConversationIds && typeof state.siteConversationIds === 'object' ? state.siteConversationIds : {};
@@ -264,6 +269,14 @@ function getNativePort() {
       setStatus('Bob Shell is working on your question…');
       return;
     }
+    if (message.type === 'delta' && typeof message.requestId === 'string' && typeof message.text === 'string') {
+      pending.get(message.requestId)?.onDelta?.(message.text);
+      return;
+    }
+    if (message.type === 'cancelled' && typeof message.requestId === 'string') {
+      finishPending(message.requestId, { cancelled: true }, null);
+      return;
+    }
     if (message.type === 'answer' && typeof message.requestId === 'string' && typeof message.answer === 'string') {
       setConnection('connected', 'Bob Shell');
       finishPending(message.requestId, message.answer, null);
@@ -281,13 +294,13 @@ function getNativePort() {
   });
   return port;
 }
-function askBob({ requestId, conversationId, text, pages }) {
+function askBob({ requestId, conversationId, text, pages, memory, onDelta }) {
   return new Promise((resolve, reject) => {
     const port = getNativePort();
     const timeout = setTimeout(() => finishPending(requestId, null, 'Bob Shell did not answer within two minutes.'), 120000);
-    pending.set(requestId, { resolve, reject, timeout });
+    pending.set(requestId, { resolve, reject, timeout, onDelta });
     try {
-      port.postMessage({ type: 'chat', requestId, conversationId, text, ...(pages?.length ? { pages } : {}) });
+      port.postMessage({ type: 'chat', requestId, conversationId, text, ...(pages?.length ? { pages } : {}), ...(memory ? { memory } : {}) });
     } catch (error) {
       finishPending(requestId, null, error.message || 'Could not contact the Bob Shell companion.');
     }
@@ -301,6 +314,9 @@ function setBusy(busy) {
   $('#conversation-list').disabled = busy;
   questionEl.disabled = busy;
   $('#include-page').disabled = busy;
+  $('#include-memory').disabled = busy;
+  stopButton.hidden = !busy;
+  stopButton.disabled = false;
 }
 
 chrome.tabs.onActivated.addListener((info) => {
@@ -329,6 +345,13 @@ chrome.tabs.onActivated.addListener((info) => {
     captureTargetTabId = null;
     showCurrentPageState();
   });
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !Object.hasOwn(changes, 'savedMemory')) return;
+  savedMemory = typeof changes.savedMemory.newValue === 'string' ? changes.savedMemory.newValue.slice(0, 12_000) : '';
+  $('#memory-sharing').hidden = !savedMemory;
+  $('#include-memory').checked = false;
 });
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'complete' && tabId === activeTabId && autoFollowPages) {
@@ -484,14 +507,31 @@ $('#composer').addEventListener('submit', async (event) => {
   if (!text) return;
   const pages = pagesForMessage(capturedPages, $('#include-page').checked);
   $('#include-page').checked = false;
+  const memory = $('#include-memory').checked ? savedMemory : '';
+  $('#include-memory').checked = false;
   const completionAudio = appearancePreferences.sounds ? prepareCompletionSound() : null;
   const requestId = crypto.randomUUID();
   const userNode = renderMessage('user', text);
+  let streamingNode = null;
   setBusy(true);
   setConnection('working', 'Connecting');
   setStatus(pages.length ? `Sending your question with ${pages.length} captured page${pages.length === 1 ? '' : 's'}…` : 'Sending your question to Bob Shell…');
   try {
-    const answer = await askBob({ requestId, conversationId, text, pages });
+    const response = await askBob({
+      requestId, conversationId, text, pages, memory,
+      onDelta: (delta) => {
+        if (!streamingNode) streamingNode = renderMessage('assistant', '');
+        const body = streamingNode.querySelector('.message-body');
+        body.textContent += delta;
+      },
+    });
+    if (response?.cancelled) {
+      userNode.remove();
+      streamingNode?.remove();
+      setStatus('Stopped. Your unsent draft is still available.');
+      return;
+    }
+    const answer = response;
     history.push({ role: 'user', text });
     history.push({ role: 'assistant', text: answer });
     userNode.remove();
@@ -503,10 +543,19 @@ $('#composer').addEventListener('submit', async (event) => {
     if (completionAudio) playCompletionSound(completionAudio);
   } catch (error) {
     userNode.remove();
+    streamingNode?.remove();
     renderMessage('assistant', error.message || 'The Bob Shell companion is unavailable.', true);
     setConnection('disconnected', 'Local companion');
     setStatus('Your draft is still here. Check the local Bob Shell companion and try again.');
   } finally { setBusy(false); questionEl.focus(); }
+});
+stopButton.addEventListener('click', () => {
+  const [requestId] = pending.keys();
+  if (!requestId || !nativePort) return;
+  stopButton.disabled = true;
+  setStatus('Stopping Bob Shell…');
+  try { nativePort.postMessage({ type: 'cancel', requestId: crypto.randomUUID(), targetRequestId: requestId }); }
+  catch (error) { stopButton.disabled = false; setStatus(`Could not stop Bob Shell: ${error.message}`); }
 });
 $('#conversation-list').addEventListener('change', (event) => selectConversation(event.target.value));
 $('#open-settings').addEventListener('click', () => chrome.runtime.openOptionsPage());

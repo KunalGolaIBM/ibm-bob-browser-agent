@@ -6,15 +6,16 @@ export function parseBobVersion(text) {
 export function buildBobArguments(version, { maxCost = '0.5', maxTurns = '5', legacyMaxCoins = '0.5' } = {}) {
   if (version?.major >= 2) {
     return [
-      'run', '--mode', 'ask', '--format', 'json',
+      'run', '--mode', 'ask', '--format', 'stream-json',
       '--max-cost', String(maxCost), '--max-turns', String(maxTurns),
       '--disable-tool-groups', 'read,edit,execute,browser,mcp,skill,todo,subagent,mode',
     ];
   }
   if (version?.major === 1) {
     return [
-      '--chat-mode', 'ask', '--output-format', 'json',
+      '--chat-mode', 'ask', '--output-format', 'stream-json',
       '--max-coins', String(legacyMaxCoins), '--sandbox',
+      '--allowed-mcp-server-names', '__ibm_bob_browser_agent_no_mcp__',
       '--prompt', '',
     ];
   }
@@ -30,9 +31,45 @@ export function parseBobAnswer(stdout) {
         : typeof result.response === 'string' ? result.response
           : typeof result.output === 'string' ? result.output : '';
   } catch {
+    answer = parseBobStreamAnswer(stdout);
+  }
+  if (!answer) {
     const match = String(stdout || '').match(/---output---\s*([\s\S]*?)\s*---output---/);
     if (match) answer = match[1].trim();
   }
   if (!answer.trim()) throw new Error('Bob Shell returned an incomplete response.');
-  return answer.trim().slice(0, 12_000);
+  return normalizeBobCliText(answer).slice(0, 12_000);
+}
+
+function stripBobCliMetadata(value) {
+  return String(value || '')
+    .replace(/^The --prompt \(-p\) flag has been deprecated and will be removed in a future version\.\s*Please use a positional argument for your prompt\.\s*See bob-shell --help for more information\.\s*/i, '')
+    .replace(/\s*\[using tool attempt_completion:[^\]]*\]\s*$/i, '');
+}
+
+function normalizeBobCliText(value) {
+  return stripBobCliMetadata(value).trim();
+}
+
+export function parseBobStreamEvent(line) {
+  let event;
+  try { event = JSON.parse(line); } catch { return null; }
+  if (event?.type !== 'message' || event.role !== 'assistant' || event.isReasoning === true) return null;
+  const delta = stripBobCliMetadata(typeof event.delta === 'string' ? event.delta : typeof event.content === 'string' ? event.content : '');
+  return delta.trim() ? { delta: delta.slice(0, 8_000) } : null;
+}
+
+export function parseBobStreamAnswer(stdout) {
+  const deltas = [];
+  let finalAnswer = '';
+  for (const line of String(stdout || '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const event = JSON.parse(line);
+      if (event?.type === 'result' && typeof event.last_message === 'string') finalAnswer = event.last_message;
+      const chunk = parseBobStreamEvent(line);
+      if (chunk) deltas.push(chunk.delta);
+    } catch { /* Ignore malformed non-event lines; the complete answer is validated below. */ }
+  }
+  return normalizeBobCliText(finalAnswer || deltas.join('')).slice(0, 12_000);
 }
