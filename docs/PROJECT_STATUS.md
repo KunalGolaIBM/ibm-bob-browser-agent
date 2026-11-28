@@ -1,7 +1,7 @@
 # Project status
 
 **Updated:** 2026-11-28  
-**Phase:** First vertical slice implemented; companion-to-Bob smoke passed; Chrome runtime pending
+**Phase:** First vertical slice loaded in Chrome; live Bob chat passed; page-capture permission check blocked
 
 ## Completed
 
@@ -17,12 +17,14 @@
 - Added a standalone UI preview using mocked Chrome APIs and a fake companion; visually reviewed capture, unchecked page sharing, pending response, and answer states in a browser.
 - Created a private GitHub remote and pushed the project. Small commits were signed after running `git ibmoss`; GitHub marks the latest signature Verified. The push used the default authenticated SSH transport because the alias's transport key maps to a different GitHub account.
 - The first real Bob response exposed a CLI output-format mismatch; the companion parser was fixed and a second harmless request returned the expected answer. The companion now also limits itself to one concurrent Bob process.
+- Loaded the unpacked extension in Chrome, registered the Native Messaging host for extension ID `phocaeomdnjklekifkgflobmjcbfgeja`, restarted Chrome, and verified a harmless question and real Bob Shell answer in the extension side panel. The API key stayed in the local companion.
+- The synthetic page is open for capture verification. The user approved temporary activeTab access, but Chrome continues to show that the extension wants access to the site; Capture reports that Chrome has not exposed the tab to the extension. No page text was sent to Bob. The capture error now points to Chrome's site-access control.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
 
-- The companion has been exercised against Bob, but Chrome has not yet been connected. The installed CLI does not expose the execute/MCP-disable flags shown in the separate `bob run` interface, so its tool isolation must be reviewed before sharing sensitive page text.
-- The UI preview uses simulated browser APIs; this was not an extension installation or Chrome runtime test.
+- The installed CLI does not expose the execute/MCP-disable flags shown in the separate `bob run` interface, so its tool isolation must be reviewed before sharing sensitive page text.
+- Synthetic page capture is not yet verified because Chrome has not granted this extension access to the test site.
 - Bob Hive, remote VM memory, browser actions, and Firefox are not implemented.
 - Project is licensed MIT; the adapted Page Assist helper retains its separate MIT notice in `THIRD_PARTY_NOTICES.md`. Cebian code is not included.
 - Chrome Native Messaging setup requires the unpacked extension ID, running the registration script, and restarting Chrome.
@@ -30,7 +32,7 @@
 
 ## Next work, in order
 
-1. Load the unpacked extension in Chrome, register its extension ID, restart Chrome, and verify Native Messaging end-to-end.
-2. Validate prompt-injection handling, page-sharing consent, local data deletion, timeouts, and companion failure states.
+1. Resolve Chrome's site-access state for the synthetic local test page and verify capture while keeping page sharing unchecked.
+2. Validate page-sharing consent, local data deletion, timeouts, and companion failure states.
 3. Configure a local SSH allowed-signers file if local signature verification is required.
-4. Decide whether to adopt ACP or Bob Hive MCP after the first vertical slice is stable; preserve explicit per-send consent and data-retention controls.
+4. Decide whether to adopt ACP or Bob Hive MCP after capture/privacy checks are stable; preserve explicit per-send consent and data-retention controls.

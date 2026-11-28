@@ -10,7 +10,7 @@
 |---|---|---|
 | Chrome MV3 side panel | Implemented | Side panel opens from the action icon. Chrome runtime install validation remains. |
 | Read page and selected text | Partial | Explicit capture reads bounded `document.body.innerText` and selection. No link/form/table schema, accessibility-tree extraction, or page-structure tools. |
-| Page Q&A / Ask | Implemented through local companion | A benign real Bob Shell response has passed through the Native Messaging companion. Chrome end-to-end verification remains. |
+| Page Q&A / Ask | Implemented through local companion | A benign real Bob Shell response passed through Chrome and Native Messaging. Page-context capture still awaits temporary test-site access. |
 | Provider catalog and model selection | Not implemented | Bob Shell is the only runtime; the key remains companion-side. |
 | Streaming answers and stop control | Not implemented | Companion returns a complete response; cancellation is not yet wired. |
 | Click, type, navigate, form fill, upload/download | Intentionally excluded | Browser is read-only. Separate threat model and per-action permissions required. |

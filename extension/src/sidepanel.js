@@ -169,7 +169,9 @@ captureButton.addEventListener('click', async () => {
   setStatus('Reading the active page…');
   try {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    if (!tab?.id || !tab.url || !/^https?:/.test(tab.url)) throw new Error('This page does not allow capture. Open a regular website tab.');
+    if (!tab?.id) throw new Error('Chrome could not identify the active tab. Reopen the side panel and try again.');
+    if (!tab.url) throw new Error('Chrome has not exposed this tab to the extension. Check IBM Bob Browser Agent site access in Chrome, then retry Capture.');
+    if (!/^https?:/.test(tab.url)) throw new Error('This page does not allow capture. Open a regular HTTP or HTTPS website tab.');
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => ({

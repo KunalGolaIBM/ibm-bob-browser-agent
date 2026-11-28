@@ -18,6 +18,10 @@ Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and
 
 The companion uses the locally installed Bob CLI interface (`--chat-mode ask`, JSON output, `--sandbox`, and a 0.5 Bobcoin cap) and pipes the prompt through stdin. The Bob executable version and flags vary; this implementation matches the `bob` CLI installed on the development machine. It runs from a dedicated empty workspace. The installed CLI does not expose the tool-group/MCP disable flags documented for another `bob run` interface, so do not treat Ask mode or `--sandbox` as a formal guarantee that every installed Bob capability is disabled. Review the local Bob configuration before using sensitive page content.
 
+## Local capture smoke page
+
+`preview/synthetic-test-page.html` contains artificial test text only. Serve the repository with `python3 -m http.server 8766 --bind 127.0.0.1`, open `http://127.0.0.1:8766/preview/synthetic-test-page.html` in Chrome, then open the extension and click **Capture**. Chrome may require site access for the unpacked extension. Keep **Include page text** unchecked to verify that capture stays local; check it only when deliberately testing page-context delivery to Bob.
+
 ## Project map
 
 - `docs/` — product and engineering handoff, research, decisions, security, backlog, and delivery process.
@@ -25,6 +29,7 @@ The companion uses the locally installed Bob CLI interface (`--chat-mode ask`, J
 - `extension/` — initial Chrome MV3 implementation.
 - `companion/` — macOS Chrome Native Messaging host and registration script.
 - `preview/sidepanel-preview.html` — standalone UI preview using fake Chrome APIs and a fake companion; no page content or Bob API calls.
+- `preview/synthetic-test-page.html` — artificial local fixture for live extension capture checks.
 - `../webbrain/` — locally supplied reference repository; treated as read-only research input.
 
 ## Product boundary
