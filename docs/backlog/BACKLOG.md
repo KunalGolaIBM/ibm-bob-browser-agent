@@ -41,7 +41,7 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T35 | Verified Bob Shell image input | P1 | T24,T34 | Blocked on runtime evidence | Verify image-file input on Bob Shell 2.x before passing page screenshots or downloaded image bytes to the companion; never infer binary support from generic `@file` syntax |
 | T36 | Bob Hive project selection and shared research publishing | P1 | T15,T16,T24 | Blocked on server contract | List accessible projects, create a project only when the server advertises that capability, preview selected source pack, confirm exact publish payload, and record a receipt |
 | T37 | Bob Hive registration and membership onboarding | P2 | T16,T36 | Blocked on server contract | Use only advertised/documented registration; show access-request instructions when the server has no registration flow |
-| T38 | Settings parity: appearance, motion, sound, privacy and budgets | P1 | T10,T23 | Not started | Searchable settings sections with saved preferences; reduced-motion support and sound opt-in; every permission and storage setting has an explanation |
+| T38 | Settings parity: appearance, motion, sound, privacy and budgets | P1 | T10,T23 | In progress | Device-saved system/light/dark theme, animation toggle that honors OS reduced motion, and opt-in completion tone are implemented; searchable sections, privacy controls, and budget settings remain |
 
 ## Dependency graph
 

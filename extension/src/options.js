@@ -1,5 +1,6 @@
 import { normalizeConversationMode } from './conversation-context.js';
 import { createBackup, mergeBackup, parseBackup } from './data-portability.js';
+import { applyPreferences, normalizePreferences } from './preferences.js';
 
 const status = document.querySelector('#settings-status');
 const radios = [...document.querySelectorAll('input[name="conversation-mode"]')];
@@ -177,14 +178,35 @@ async function refreshAutoFollow() {
 }
 
 async function loadSettings() {
-  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile']);
+  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile', 'appearancePreferences']);
   const mode = normalizeConversationMode(stored.conversationMode);
   for (const radio of radios) radio.checked = radio.value === mode;
   if (stored.mcpServerProfile) {
     document.querySelector('#mcp-name').value = stored.mcpServerProfile.name || '';
     document.querySelector('#mcp-url').value = stored.mcpServerProfile.url || '';
   }
+  const preferences = normalizePreferences(stored.appearancePreferences);
+  applyPreferences(document.body, preferences);
+  document.querySelector('#theme-preference').value = preferences.theme;
+  document.querySelector('#animations-preference').checked = preferences.animations;
+  document.querySelector('#sounds-preference').checked = preferences.sounds;
   await refreshAutoFollow();
+}
+
+async function saveAppearancePreferences() {
+  const appearancePreferences = normalizePreferences({
+    theme: document.querySelector('#theme-preference').value,
+    animations: document.querySelector('#animations-preference').checked,
+    sounds: document.querySelector('#sounds-preference').checked,
+  });
+  await chrome.storage.local.set({ appearancePreferences });
+  status.textContent = 'Appearance and feedback preferences saved on this device.';
+}
+
+for (const selector of ['#theme-preference', '#animations-preference', '#sounds-preference']) {
+  document.querySelector(selector).addEventListener('change', () => {
+    saveAppearancePreferences().catch((error) => { status.textContent = `Could not save preferences: ${error.message}`; });
+  });
 }
 
 autoFollow.addEventListener('change', async () => {

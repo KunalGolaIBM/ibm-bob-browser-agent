@@ -1,6 +1,7 @@
 import { MAX_CAPTURED_PAGES, pagesForMessage, upsertCapturedPage } from './page-context.js';
 import { CONVERSATION_MODES, assignConversationToSite, conversationForSite, normalizeConversationMode, originForSiteSession } from './conversation-context.js';
 import { scanPage } from './page-scan.js';
+import { applyPreferences } from './preferences.js';
 
 const $ = (selector) => document.querySelector(selector);
 const statusEl = $('#status');
@@ -22,6 +23,7 @@ let lastCaptureTargetOrigin = '';
 let conversationMode = CONVERSATION_MODES.MULTI_PAGE;
 let siteConversationIds = {};
 let autoFollowPages = false;
+let appearancePreferences = { theme: 'system', animations: true, sounds: false };
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
 const pending = new Map();
 const autoCaptureInFlight = new Set();
@@ -128,7 +130,8 @@ async function clearCaptured() {
   await persistPageContexts();
 }
 async function load() {
-  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages']);
+  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages', 'appearancePreferences']);
+  appearancePreferences = applyPreferences(document.body, state.appearancePreferences);
   conversations = state.conversations || [];
   conversationMode = normalizeConversationMode(state.conversationMode);
   siteConversationIds = state.siteConversationIds && typeof state.siteConversationIds === 'object' ? state.siteConversationIds : {};
@@ -470,6 +473,7 @@ $('#composer').addEventListener('submit', async (event) => {
     await saveHistory();
     setConnection('connected', 'Bob Shell');
     setStatus('Response received from your local Bob Shell companion.');
+    if (appearancePreferences.sounds) playCompletionSound();
   } catch (error) {
     userNode.remove();
     renderMessage('assistant', error.message || 'The Bob Shell companion is unavailable.', true);
@@ -489,6 +493,26 @@ $('#new-chat').addEventListener('click', async () => {
     siteConversationIds = assignConversationToSite(siteConversationIds, siteSessionOrigin(), conversationId);
     await chrome.storage.local.set({ siteConversationIds });
   }
+
+function playCompletionSound() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 660;
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.06, context.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.14);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.15);
+    oscillator.addEventListener('ended', () => context.close());
+  } catch { /* Sound is optional; chat must still work if audio is unavailable. */ }
+}
   renderHistory();
   await saveHistory();
   setStatus('New chat. Capture a page if you want Bob to use its text.');

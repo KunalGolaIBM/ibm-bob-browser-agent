@@ -10,6 +10,8 @@
   --card: color-mix(in srgb, Canvas 95%, CanvasText 5%);
 }
 body { margin: 0; min-width: 285px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: Canvas; color: CanvasText; }
+body[data-theme="light"] { color-scheme: light; }
+body[data-theme="dark"] { color-scheme: dark; }
 [hidden] { display: none !important; }
 button, select, textarea, input { font: inherit; }
 button { cursor: pointer; }
@@ -86,6 +88,7 @@ main { padding: 12px 14px; flex: 1; min-height: 0; overflow-y: auto; }
 .text-button:hover { color: CanvasText; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+body[data-animations="off"] *, body[data-animations="off"] *::before, body[data-animations="off"] *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 350px) { .connection-pill { padding: 5px 7px; } .context-card { grid-template-columns: 26px minmax(0,1fr) auto; } .context-icon { width: 25px; height: 25px; } }
 .deep-scan-control { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 8px; color: var(--muted); font-size: 10px; cursor: pointer; }
@@ -106,6 +109,10 @@ main { padding: 12px 14px; flex: 1; min-height: 0; overflow-y: auto; }
 .settings-note { margin-top: 24px; padding: 13px; border-radius: 9px; background: var(--subtle); font-size: 11px; }
 .settings-note p { color: var(--muted); margin: 5px 0 0; }
 .settings-control { margin-top: 14px; }
+.settings-eyebrow { margin: 28px 0 8px; }
+.settings-select { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
+.settings-select > span > span { display: block; color: var(--muted); margin-top: 5px; font-size: 11px; line-height: 1.5; }
+.settings-select select { max-width: 180px; border: 1px solid var(--border); border-radius: 7px; padding: 7px 8px; background: var(--card); color: CanvasText; }
 .settings-toggle { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; cursor: pointer; }
 .settings-toggle > span > span { display: block; color: var(--muted); margin-top: 5px; font-size: 11px; line-height: 1.5; }
 .settings-toggle input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--blue); }
