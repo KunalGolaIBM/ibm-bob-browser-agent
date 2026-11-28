@@ -4,7 +4,7 @@
 
 ## Current capability
 
-The Settings page can connect to a user-configured **Streamable HTTP** MCP endpoint through the local Native Messaging companion. It performs MCP initialization, lists up to 30 tools, displays their descriptions and input schemas, and allows the user to prepare one call. Before sending the call, the UI shows the arguments in a confirmation dialog, with `member_key` redacted. Page context is never added to MCP arguments automatically.
+The Settings page can connect to a user-configured **Streamable HTTP** MCP endpoint through the local Native Messaging companion. It performs MCP initialization, lists up to 30 tools, displays their descriptions and input schemas, and allows the user to prepare one call. For the `bobhive` server, it also offers a guided project-list action. Before sending any call, the UI shows the arguments in a confirmation dialog, with `member_key` redacted. Page context is never added to MCP arguments automatically.
 
 Custom HTTP headers and the Bob Hive member/key fields are held in the Settings page and the companion process memory only. The extension stores the non-secret server name and URL for convenience; it does not store credentials. After a successful connection, supplied member/key values remain in Settings page memory and are added to a tool call only when its advertised schema accepts the corresponding identity field and/or `member_key`. The key is hidden in the confirmation preview. The client rejects redirects and URLs with embedded user credentials, bounds responses and tool payloads, and suppresses request exceptions that could include secret material.
 

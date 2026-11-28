@@ -65,6 +65,9 @@ function showMcpTools(message) {
   mcpTools = message.tools || [];
   document.querySelector('#mcp-tools-section').hidden = false;
   document.querySelector('#mcp-server-title').textContent = `${message.serverInfo?.name || 'MCP server'} tools (${mcpTools.length})`;
+  const listProjects = mcpTools.find((tool) => tool.name === 'list_projects');
+  const isBobHive = message.serverInfo?.name?.toLowerCase() === 'bobhive';
+  document.querySelector('#bobhive-actions').hidden = !(isBobHive && listProjects);
   const list = document.querySelector('#mcp-tool-list');
   list.replaceChildren();
   for (const tool of mcpTools) {
@@ -85,17 +88,47 @@ function showMcpTools(message) {
     select.type = 'button';
     select.textContent = 'Prepare tool call';
     select.addEventListener('click', () => {
-      selectedMcpTool = tool;
-      document.querySelector('#mcp-selected-tool').textContent = `Run ${tool.name}`;
-      document.querySelector('#mcp-selected-description').textContent = tool.description || '';
-      document.querySelector('#mcp-arguments').value = '{}';
-      document.querySelector('#mcp-result').hidden = true;
-      document.querySelector('#mcp-call-panel').hidden = false;
+      selectMcpTool(tool);
     });
     card.append(title, description, schema, select);
     list.append(card);
   }
 }
+
+function selectMcpTool(tool) {
+  selectedMcpTool = tool;
+  document.querySelector('#mcp-selected-tool').textContent = `Run ${tool.name}`;
+  document.querySelector('#mcp-selected-description').textContent = tool.description || '';
+  document.querySelector('#mcp-arguments').value = '{}';
+  document.querySelector('#mcp-result').hidden = true;
+  document.querySelector('#mcp-call-panel').hidden = false;
+}
+
+function reviewMcpToolCall(tool, input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    mcpStatus.textContent = 'Tool arguments must be a JSON object.';
+    return;
+  }
+  selectedMcpTool = tool;
+  pendingMcpArguments = prepareMcpToolArguments(tool, input, mcpCredentials);
+  document.querySelector('#mcp-approval-description').textContent = `${tool.name}: ${tool.description || 'The server did not describe this tool.'} The server may read or change remote data.`;
+  const previewArguments = redactMcpToolArguments(pendingMcpArguments);
+  document.querySelector('#mcp-approval-arguments').textContent = JSON.stringify(previewArguments, null, 2);
+  if (pendingMcpArguments.member_key) {
+    document.querySelector('#mcp-approval-description').textContent += ' Your Bob Hive key will be sent with this approved call and is hidden in this preview.';
+  }
+  document.querySelector('#mcp-approval-dialog').showModal();
+}
+
+document.querySelector('#bobhive-list-projects').addEventListener('click', () => {
+  const tool = mcpTools.find((candidate) => candidate.name === 'list_projects');
+  if (!tool || !mcpConnectionId) return;
+  if (!mcpCredentials.member || !mcpCredentials.key) {
+    mcpStatus.textContent = 'Enter your Bob Hive member and key, then connect again before listing your projects.';
+    return;
+  }
+  reviewMcpToolCall(tool, {});
+});
 
 document.querySelector('#mcp-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -139,16 +172,9 @@ document.querySelector('#mcp-run-tool').addEventListener('click', () => {
       mcpStatus.textContent = 'Tool arguments must be a JSON object.';
       return;
     }
-    pendingMcpArguments = prepareMcpToolArguments(selectedMcpTool, input, mcpCredentials);
+    reviewMcpToolCall(selectedMcpTool, input);
   }
   catch { mcpStatus.textContent = 'Tool arguments must be valid JSON.'; return; }
-  document.querySelector('#mcp-approval-description').textContent = `${selectedMcpTool.name}: ${selectedMcpTool.description || 'The server did not describe this tool.'} The server may read or change remote data.`;
-  const previewArguments = redactMcpToolArguments(pendingMcpArguments);
-  document.querySelector('#mcp-approval-arguments').textContent = JSON.stringify(previewArguments, null, 2);
-  if (pendingMcpArguments.member_key) {
-    document.querySelector('#mcp-approval-description').textContent += ' Your Bob Hive key will be sent with this approved call and is hidden in this preview.';
-  }
-  document.querySelector('#mcp-approval-dialog').showModal();
 });
 
 document.querySelector('#mcp-cancel-call').addEventListener('click', () => {
