@@ -3,7 +3,7 @@
   "name": "IBM Bob Browser Agent (Preview)",
   "version": "0.1.0",
   "description": "Ask IBM Bob about the page you choose through a local Bob Shell companion.",
-  "minimum_chrome_version": "114",
+  "minimum_chrome_version": "116",
   "permissions": [
     "sidePanel",
     "activeTab",

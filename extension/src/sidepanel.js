@@ -168,9 +168,10 @@ captureButton.addEventListener('click', async () => {
   captureButton.disabled = true;
   setStatus('Reading the active page…');
   try {
-    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const { captureTargetTabId } = await chrome.storage.session.get('captureTargetTabId');
+    const tab = captureTargetTabId ? await chrome.tabs.get(captureTargetTabId) : null;
     if (!tab?.id) throw new Error('Chrome could not identify the active tab. Reopen the side panel and try again.');
-    if (!tab.url) throw new Error('Chrome has not exposed this tab to the extension. Check IBM Bob Browser Agent site access in Chrome, then retry Capture.');
+    if (!tab.url) throw new Error('Chrome has not exposed this page yet. Close the panel, click IBM Bob Browser Agent in the toolbar while this page is active, then retry Capture.');
     if (!/^https?:/.test(tab.url)) throw new Error('This page does not allow capture. Open a regular HTTP or HTTPS website tab.');
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },

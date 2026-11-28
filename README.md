@@ -20,7 +20,7 @@ The companion uses the locally installed Bob CLI interface (`--chat-mode ask`, J
 
 ## Local capture smoke page
 
-`preview/synthetic-test-page.html` contains artificial test text only. Serve the repository with `python3 -m http.server 8766 --bind 127.0.0.1`, open `http://127.0.0.1:8766/preview/synthetic-test-page.html` in Chrome, then open the extension and click **Capture**. Chrome may require site access for the unpacked extension. Keep **Include page text** unchecked to verify that capture stays local; check it only when deliberately testing page-context delivery to Bob.
+`preview/synthetic-test-page.html` contains artificial test text only. Serve the repository with `python3 -m http.server 8766 --bind 127.0.0.1`, open `http://127.0.0.1:8766/preview/synthetic-test-page.html` in Chrome, then click the IBM Bob Browser Agent toolbar icon while that tab is active. This explicitly selects the tab and grants temporary `activeTab` access for capture. If Chrome shows a site-access menu, choose **On click** (or **On this site** for the local fixture); do not enable all-sites access. In the side panel click **Capture**. Keep **Include page text** unchecked to verify capture stays local; check it only when deliberately testing page-context delivery to Bob. No camera, microphone, location, Incognito, or file-URL access is required.
 
 ## Project map
 
