@@ -5,7 +5,7 @@
 | ID | Requirement | Current state |
 |---|---|---|
 | FR-01 | Open the extension side panel from the toolbar action. | Verified in Chrome |
-| FR-02 | Capture the active HTTP(S) page only after an explicit user click; display title and origin before sending. | Implemented; live capture not yet verified because Chrome has not exposed the active test tab to the extension |
+| FR-02 | Capture the active HTTP(S) page only after an explicit user click; display title and origin before sending. | Failing in live Chrome. Toolbar tab binding and synchronous panel-open path are being corrected; keep this release-blocked until the synthetic page passes. |
 | FR-03 | Extract bounded visible page text and selected text; do not send or persist it unless the user opts into sharing for that message. | Implemented; max limits in code |
 | FR-04 | Send a question through Chrome Native Messaging to a local Bob Shell companion and display its complete answer or actionable error. | Verified in Chrome with a harmless real Bob Shell response |
 | FR-05 | Start a new conversation, switch among saved conversations, and delete all extension-side conversations. | Implemented |
@@ -15,7 +15,7 @@
 
 ## Non-functional requirements
 
-- **NFR-01:** Chrome 114+ Manifest V3; current native-host registration targets macOS Chrome.
+- **NFR-01:** Chrome 116+ Manifest V3; current native-host registration targets macOS Chrome.
 - **NFR-02:** No local HTTP server, broad site host permissions, or browser-to-cloud Bob key exposure.
 - **NFR-03:** Bound page text, questions, Native Messaging frames, Bob output, and request time.
 - **NFR-04:** Keep the side panel usable at narrow widths, keyboard accessible, and clear about connection and sharing state.

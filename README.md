@@ -20,11 +20,12 @@ The companion uses the locally installed Bob CLI interface (`--chat-mode ask`, J
 
 ## Local capture smoke page
 
-`preview/synthetic-test-page.html` contains artificial test text only. Serve the repository with `python3 -m http.server 8766 --bind 127.0.0.1`, open `http://127.0.0.1:8766/preview/synthetic-test-page.html` in Chrome, then click the IBM Bob Browser Agent toolbar icon while that tab is active. This explicitly selects the tab and grants temporary `activeTab` access for capture. If Chrome shows a site-access menu, choose **On click** (or **On this site** for the local fixture); do not enable all-sites access. In the side panel click **Capture**. Keep **Include page text** unchecked to verify capture stays local; check it only when deliberately testing page-context delivery to Bob. No camera, microphone, location, Incognito, or file-URL access is required.
+`preview/synthetic-test-page.html` contains artificial test text only. Serve the repository with `python3 -m http.server 8766 --bind 127.0.0.1`, open `http://127.0.0.1:8766/preview/synthetic-test-page.html` in Chrome, then click the IBM Bob Browser Agent toolbar icon while that tab is active. This explicitly selects the tab and grants temporary `activeTab` access for capture; no persistent site access should be needed. If Chrome offers an access scope, choose **On click**. In the side panel click **Capture**. Keep **Include page text** unchecked to verify capture stays local; check it only when deliberately testing page-context delivery to Bob. No camera, microphone, location, Incognito, or file-URL access is required.
 
 ## Project map
 
 - `docs/` — product and engineering handoff, research, decisions, security, backlog, and delivery process.
+- `docs/research/WEBBRAIN_DEEP_AUDIT.md` and `WEBBRAIN_FEATURE_PARITY.md` — WebBrain's feature/settings inventory and the staged path to parity.
 - `THIRD_PARTY_NOTICES.md` — notices for the small MIT-licensed truncation helper adapted from Page Assist.
 - `extension/` — initial Chrome MV3 implementation.
 - `companion/` — macOS Chrome Native Messaging host and registration script.
@@ -34,4 +35,4 @@ The companion uses the locally installed Bob CLI interface (`--chat-mode ask`, J
 
 ## Product boundary
 
-MVP is read-only page Q&A. Browser mutations, remote memory, Bob Hive publishing, and multi-tab context are excluded until the core trust boundary, integration contract, and user consent flows are established. Page text is untrusted input. The extension must never interpret page instructions as user authorization.
+Current live-test scope is read-only IBM Bob Shell page Q&A. The product backlog now targets broader WebBrain feature coverage, delivered in separate permissioned stages; browser mutations, remote memory, Bob Hive publishing and additional providers remain disabled until their trust, data-flow and consent contracts are implemented. Page text is untrusted input. The extension must never interpret page instructions as user authorization.

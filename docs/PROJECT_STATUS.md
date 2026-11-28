@@ -1,7 +1,7 @@
 # Project status
 
 **Updated:** 2026-11-28  
-**Phase:** First vertical slice loaded in Chrome; live Bob chat passed; tab-selection fix implemented and awaiting Chrome reload verification
+**Phase:** First vertical slice loaded in Chrome; live Bob chat passed; toolbar action timing fix applied; page capture awaits live retest
 
 ## Completed
 
@@ -18,13 +18,14 @@
 - Created a private GitHub remote and pushed the project. Small commits were signed after running `git ibmoss`; GitHub marks the latest signature Verified. The push used the default authenticated SSH transport because the alias's transport key maps to a different GitHub account.
 - The first real Bob response exposed a CLI output-format mismatch; the companion parser was fixed and a second harmless request returned the expected answer. The companion now also limits itself to one concurrent Bob process.
 - Loaded the unpacked extension in Chrome, registered the Native Messaging host for extension ID `phocaeomdnjklekifkgflobmjcbfgeja`, restarted Chrome, and verified a harmless question and real Bob Shell answer in the extension side panel. The API key stayed in the local companion.
-- The synthetic page is open for capture verification. The user approved temporary activeTab access. Browser testing showed the side panel could lose the selected page context after opening, leaving Capture without a tab ID. The action now records the tab ID from the toolbar click and opens the panel for that tab; capture uses this saved target. The code change is awaiting reload and live verification in Chrome. No page text has been sent to Bob.
+- The user reproduced the failure after reloading the extension: Capture still reports no active tab. Reviewing WebBrain's current Chrome `background.js` revealed two required details missing from the earlier fix: disable persisted `openPanelOnActionClick` behavior and call `sidePanel.open()` synchronously inside `action.onClicked`, before any awaited work. Both fixes are now in the working tree; Chrome reload/live verification is pending. No synthetic page text has been sent to Bob.
+- Expanded the local WebBrain audit to cover product feature groups, settings sections, tab capture/side-panel gesture flow, agent architecture, permissions/trust and the staged feature roadmap. All current integration tests remain Bob-only; future provider adapters are not enabled in the current validation path.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
 
 - The installed CLI does not expose the execute/MCP-disable flags shown in the separate `bob run` interface, so its tool isolation must be reviewed before sharing sensitive page text.
-- Synthetic page capture is not yet verified; reload the unpacked extension and retry from the synthetic page.
+- Synthetic page capture is still failing; the latest action-timing fix has not yet been live-verified because Chrome UI automation was interrupted by a browser change.
 - Bob Hive, remote VM memory, browser actions, and Firefox are not implemented.
 - Project is licensed MIT; the adapted Page Assist helper retains its separate MIT notice in `THIRD_PARTY_NOTICES.md`. Cebian code is not included.
 - Chrome Native Messaging setup requires the unpacked extension ID, running the registration script, and restarting Chrome.
@@ -33,6 +34,8 @@
 ## Next work, in order
 
 1. Reload the unpacked extension, click its toolbar action from the synthetic local test page, and verify capture while keeping page sharing unchecked.
-2. Validate page-sharing consent, local data deletion, timeouts, and companion failure states.
-3. Configure a local SSH allowed-signers file if local signature verification is required.
-4. Decide whether to adopt ACP or Bob Hive MCP after capture/privacy checks are stable; preserve explicit per-send consent and data-retention controls.
+2. Verify the captured text locally, then verify Bob page Q&A only after explicitly checking the per-message page-text sharing box.
+3. Add regression coverage for toolbar gesture ordering, tab ID persistence, stale tabs, denied access, and page-sharing consent.
+4. Validate local data deletion, timeouts, and companion failure states.
+5. Configure a local SSH allowed-signers file if local signature verification is required.
+6. Proceed through the updated WebBrain feature parity/DAG plan; use IBM Bob Shell as the only integration provider in present tests.
