@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { prepareMcpToolArguments, redactMcpToolArguments } from '../extension/src/bobhive-args.js';
+import { isValidBobHiveMemberId, prepareMcpToolArguments, redactMcpToolArguments } from '../extension/src/bobhive-args.js';
 
 const credentials = { member: 'kunal', key: 'secret-key' };
+
+test('validates Bob Hive member IDs against the advertised identifier format', () => {
+  for (const value of ['kunal', 'team_member-2', 'a'.repeat(40)]) assert.equal(isValidBobHiveMemberId(value), true);
+  for (const value of ['', 'UPPER', 'has space', 'a'.repeat(41), null]) assert.equal(isValidBobHiveMemberId(value), false);
+});
 
 test('adds Bob Hive identity and key only when the tool schema supports them', () => {
   const tool = { inputSchema: { properties: { member: {}, member_key: {} } } };

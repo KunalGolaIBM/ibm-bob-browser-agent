@@ -1,5 +1,9 @@
 const MEMBER_FIELDS = ['member', 'author', 'owner', 'admin'];
 
+export function isValidBobHiveMemberId(value) {
+  return typeof value === 'string' && /^[a-z0-9_-]{1,40}$/.test(value);
+}
+
 export function prepareMcpToolArguments(tool, input, credentials = {}) {
   const args = input && typeof input === 'object' && !Array.isArray(input) ? { ...input } : {};
   const properties = tool?.inputSchema?.properties;

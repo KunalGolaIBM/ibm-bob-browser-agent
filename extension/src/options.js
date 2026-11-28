@@ -1,5 +1,5 @@
 import { normalizeConversationMode } from './conversation-context.js';
-import { prepareMcpToolArguments, redactMcpToolArguments } from './bobhive-args.js';
+import { isValidBobHiveMemberId, prepareMcpToolArguments, redactMcpToolArguments } from './bobhive-args.js';
 import { createBackup, mergeBackup, parseBackup } from './data-portability.js';
 import { applyPreferences, normalizePreferences } from './preferences.js';
 
@@ -66,8 +66,10 @@ function showMcpTools(message) {
   document.querySelector('#mcp-tools-section').hidden = false;
   document.querySelector('#mcp-server-title').textContent = `${message.serverInfo?.name || 'MCP server'} tools (${mcpTools.length})`;
   const listProjects = mcpTools.find((tool) => tool.name === 'list_projects');
+  const registerMember = mcpTools.find((tool) => tool.name === 'register_member');
   const isBobHive = message.serverInfo?.name?.toLowerCase() === 'bobhive';
   document.querySelector('#bobhive-actions').hidden = !(isBobHive && listProjects);
+  document.querySelector('#bobhive-registration').hidden = !(isBobHive && registerMember);
   const list = document.querySelector('#mcp-tool-list');
   list.replaceChildren();
   for (const tool of mcpTools) {
@@ -117,6 +119,9 @@ function reviewMcpToolCall(tool, input) {
   if (pendingMcpArguments.member_key) {
     document.querySelector('#mcp-approval-description').textContent += ' Your Bob Hive key will be sent with this approved call and is hidden in this preview.';
   }
+  if (tool.name === 'register_member') {
+    document.querySelector('#mcp-approval-description').textContent += ' This creates a Bob Hive member and returns a key. Registering an existing ID may rotate its key and invalidate the old one.';
+  }
   document.querySelector('#mcp-approval-dialog').showModal();
 }
 
@@ -128,6 +133,17 @@ document.querySelector('#bobhive-list-projects').addEventListener('click', () =>
     return;
   }
   reviewMcpToolCall(tool, {});
+});
+
+document.querySelector('#bobhive-register').addEventListener('click', () => {
+  const tool = mcpTools.find((candidate) => candidate.name === 'register_member');
+  const member = document.querySelector('#bobhive-register-id').value.trim();
+  if (!tool || !mcpConnectionId) return;
+  if (!isValidBobHiveMemberId(member)) {
+    mcpStatus.textContent = 'Member IDs must be 1–40 characters using lowercase letters, numbers, hyphens, or underscores.';
+    return;
+  }
+  reviewMcpToolCall(tool, { member });
 });
 
 document.querySelector('#mcp-form').addEventListener('submit', async (event) => {
@@ -184,16 +200,23 @@ document.querySelector('#mcp-cancel-call').addEventListener('click', () => {
 
 document.querySelector('#mcp-approve-call').addEventListener('click', async () => {
   if (!selectedMcpTool || !mcpConnectionId || !pendingMcpArguments) return;
+  const approvedTool = selectedMcpTool;
+  const approvedArguments = pendingMcpArguments;
+  const approvedConnectionId = mcpConnectionId;
   const button = document.querySelector('#mcp-run-tool');
   button.disabled = true;
   document.querySelector('#mcp-approval-dialog').close();
   mcpStatus.textContent = `Running ${selectedMcpTool.name}…`;
   try {
-    const response = await sendMcp({ type: 'mcp-call', connectionId: mcpConnectionId, toolName: selectedMcpTool.name, arguments: pendingMcpArguments, userApproved: true });
+    const response = await sendMcp({ type: 'mcp-call', connectionId: approvedConnectionId, toolName: approvedTool.name, arguments: approvedArguments, userApproved: true });
     const result = document.querySelector('#mcp-result');
     result.textContent = JSON.stringify(response.result, null, 2);
     result.hidden = false;
-    mcpStatus.textContent = response.result?.isError ? 'The MCP tool returned an error result.' : 'MCP tool completed.';
+    mcpStatus.textContent = response.result?.isError
+      ? 'The MCP tool returned an error result.'
+      : approvedTool.name === 'register_member'
+        ? 'Registration completed. The result may include your new key; copy and store it securely now. The extension did not save it.'
+        : 'MCP tool completed.';
   } catch (error) {
     mcpStatus.textContent = `MCP tool failed: ${error.message}`;
   } finally { pendingMcpArguments = null; button.disabled = false; }

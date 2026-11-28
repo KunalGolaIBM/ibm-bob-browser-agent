@@ -93,6 +93,12 @@
           <button id="bobhive-list-projects" class="secondary-button" type="button">Review my project list</button>
           <span class="mcp-help">Lists projects for the supplied Bob Hive member. You will review the request before it runs.</span>
         </div>
+        <div id="bobhive-registration" class="settings-note" hidden>
+          <strong>Register a Bob Hive member</strong>
+          <p>Registration changes remote account state and returns a member key. Registering the same ID again may rotate the key and invalidate the previous one. The extension will not save the returned key.</p>
+          <label>Member ID <input id="bobhive-register-id" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="lowercase-id"></label>
+          <button id="bobhive-register" class="secondary-button" type="button">Review registration</button>
+        </div>
         <div id="mcp-tool-list" class="mcp-tool-list"></div>
         <div id="mcp-call-panel" class="mcp-call-panel" hidden>
           <strong id="mcp-selected-tool"></strong>
