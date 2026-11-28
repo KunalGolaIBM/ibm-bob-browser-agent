@@ -25,7 +25,13 @@ chrome.action.onClicked.addListener((tab) => {
   chrome.storage.session.get('tabSiteOrigins').then(({ tabSiteOrigins = {} }) => {
     if (captureTargetOrigin) tabSiteOrigins[tab.id] = captureTargetOrigin;
     else delete tabSiteOrigins[tab.id];
-    return chrome.storage.session.set({ captureTargetTabId: tab.id, captureTargetOrigin, tabSiteOrigins, captureTargetGestureId: crypto.randomUUID() });
+    return chrome.storage.session.set({
+      captureTargetTabId: tab.id,
+      captureTargetOrigin,
+      tabSiteOrigins,
+      captureTargetGestureId: crypto.randomUUID(),
+      captureTargetGestureAt: Date.now(),
+    });
   }).catch((error) => {
     console.error('Could not save the selected capture tab:', error);
   });

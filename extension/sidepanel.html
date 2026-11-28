@@ -39,7 +39,7 @@
       <div class="context-details">
         <strong id="context-heading">Current page</strong>
         <span id="page-title">Open a page to add it</span>
-        <span id="page-origin" class="muted">Switch tabs, then click the Bob toolbar icon</span>
+        <span id="page-origin" class="muted">Click the Bob toolbar icon once to add this page</span>
       </div>
       <button id="capture" class="secondary-button">Add page</button>
     </section>
@@ -53,14 +53,14 @@
     <div id="empty-state" class="empty-state">
       <div class="empty-spark" aria-hidden="true">✳</div>
       <strong>What would you like to know?</strong>
-      <p>Ask a question, or capture the current tab to include its text.</p>
+      <p>Ask a question, or click the Bob toolbar icon once to add the current page.</p>
     </div>
   </main>
 
   <form id="composer" class="composer">
     <div id="context-sharing" class="context-sharing" hidden>
-      <label><input id="include-page" type="checkbox"><span id="sharing-label">Include captured pages in this message</span></label>
-      <span id="sharing-origin" class="sharing-origin">Page text stays local until you check this.</span>
+      <label><input id="include-page" type="checkbox"><span id="sharing-label">Send captured page content with this message</span></label>
+      <span id="sharing-origin" class="sharing-origin">Unchecked: Bob gets only your question. Checked: send captured text and page details with this message only.</span>
     </div>
     <div id="memory-sharing" class="context-sharing memory-sharing" hidden>
       <label><input id="include-memory" type="checkbox"><span>Include saved memory in this message</span></label>

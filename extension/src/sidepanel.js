@@ -26,9 +26,11 @@ let siteConversationIds = {};
 let autoFollowPages = false;
 let appearancePreferences = { theme: 'system', animations: true, sounds: false };
 let savedMemory = '';
+let sidepanelReady = false;
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
 const pending = new Map();
 const autoCaptureInFlight = new Set();
+let lastCaptureGestureId = '';
 
 function setStatus(text) { statusEl.textContent = text; }
 function prepareCompletionSound() {
@@ -108,7 +110,8 @@ function renderSources() {
   section.hidden = capturedPages.length === 0;
   $('#source-count').textContent = `${capturedPages.length} page${capturedPages.length === 1 ? '' : 's'} in this chat`;
   $('#context-sharing').hidden = capturedPages.length === 0;
-  $('#sharing-label').textContent = `Include ${capturedPages.length} captured page${capturedPages.length === 1 ? '' : 's'} in this message`;
+  $('#sharing-label').textContent = `Send content from ${capturedPages.length} captured page${capturedPages.length === 1 ? '' : 's'} with this message`;
+  $('#sharing-origin').textContent = 'Unchecked: Bob gets only your question. Checked: send captured text and page details with this message only; this resets after sending.';
   for (const page of capturedPages) {
     const row = document.createElement('article');
     row.className = 'source-card';
@@ -141,13 +144,14 @@ function renderSources() {
 function showCurrentPageState() {
   if (activeTabId == null) return;
   if (captureTargetTabId === activeTabId) {
-    $('#page-title').textContent = 'Ready to add this page';
-    $('#page-origin').textContent = 'Click Add page to capture it into this chat';
+    const pageAlreadyAdded = capturedPages.some((page) => page.tabId === activeTabId);
+    $('#page-title').textContent = pageAlreadyAdded ? 'Page added to this chat' : 'Ready to add this page';
+    $('#page-origin').textContent = pageAlreadyAdded ? 'Refresh the captured text if the page has changed' : 'Click the Bob toolbar icon once to add this page';
     $('#capture').disabled = false;
-    $('#capture').textContent = 'Add page';
+    $('#capture').textContent = pageAlreadyAdded ? 'Refresh page' : 'Add page';
   } else {
     $('#page-title').textContent = 'New page selected';
-    $('#page-origin').textContent = 'Click the Bob toolbar icon on this tab, then add it here';
+    $('#page-origin').textContent = 'Click the Bob toolbar icon once to add this page';
     $('#capture').disabled = true;
     $('#capture').textContent = 'Add page';
   }
@@ -172,7 +176,7 @@ async function load() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   activeTabId = tab?.id ?? null;
   activeWindowId = tab?.windowId ?? null;
-  const session = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins']);
+  const session = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins', 'captureTargetGestureId', 'captureTargetGestureAt']);
   captureTargetTabId = session.captureTargetTabId ?? null;
   captureTargetOrigin = captureTargetTabId === activeTabId
     ? (session.captureTargetOrigin || '')
@@ -191,6 +195,9 @@ async function load() {
   renderHistory();
   renderConversationList();
   await saveHistory();
+  sidepanelReady = true;
+  const latestGesture = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetGestureId', 'captureTargetGestureAt']);
+  await handleToolbarCaptureGesture(latestGesture.captureTargetTabId, latestGesture.captureTargetGestureId, latestGesture.captureTargetGestureAt);
 }
 function renderConversationList() {
   const select = $('#conversation-list');
@@ -367,15 +374,15 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     return chrome.storage.session.set({ tabSiteOrigins, captureTargetOrigin: '' });
   }).catch(() => {});
   showCurrentPageState();
-  if (!autoFollowPages) setStatus('This tab navigated. Click the Bob toolbar icon again to enable capture for the new page.');
+  if (!autoFollowPages) setStatus('This tab navigated. Click the Bob toolbar icon once to add the new page.');
 });
-async function autoCapture(tab) {
-  if (!autoFollowPages || !tab?.id || !/^https?:/.test(tab.url || '')) return;
+async function autoCapture(tab, { userRequested = false } = {}) {
+  if ((!autoFollowPages && !userRequested) || !tab?.id || !/^https?:/.test(tab.url || '')) return;
   const captureKey = `${tab.id}:${tab.url}`;
   if (autoCaptureInFlight.has(captureKey)) return;
   autoCaptureInFlight.add(captureKey);
   try {
-  if (!(await chrome.permissions.contains(AUTO_PAGE_ACCESS))) {
+  if (!userRequested && !(await chrome.permissions.contains(AUTO_PAGE_ACCESS))) {
     autoFollowPages = false;
     await chrome.storage.local.set({ autoFollowPages: false });
     setStatus('Chrome page access was revoked. Automatic page following is off.');
@@ -391,9 +398,9 @@ async function autoCapture(tab) {
     renderConversationList();
   }
   showCurrentPageState();
-  if (capturedPages.some((page) => page.url === tab.url)) return;
-  if (capturedPages.length >= MAX_CAPTURED_PAGES) {
-    setStatus(`Automatic following found “${tab.title || 'a page'}”, but this chat already has ${MAX_CAPTURED_PAGES} pages. Remove a source to continue.`);
+  if (!userRequested && capturedPages.some((page) => page.url === tab.url)) return;
+  if (capturedPages.length >= MAX_CAPTURED_PAGES && !capturedPages.some((page) => page.url === tab.url)) {
+    setStatus(`This chat already has ${MAX_CAPTURED_PAGES} pages. Remove one to add “${tab.title || 'a page'}”.`);
     return;
   }
   try {
@@ -405,13 +412,30 @@ async function autoCapture(tab) {
     capturedPages = update.pages;
     await persistPageContexts();
     renderSources();
-    setStatus(`Automatically added “${page.title || 'Untitled page'}” to this chat. It stays local until you choose to include it in a message.`);
+    showCurrentPageState();
+    setStatus(`${userRequested ? 'Added' : 'Automatically added'} “${page.title || 'Untitled page'}” to this chat. It stays on this device until you choose to send it with a message.`);
   } catch (error) {
-    setStatus(`Could not automatically capture this page: ${error.message || 'Chrome denied access.'}`);
+    setStatus(`Could not capture this page: ${error.message || 'Chrome denied access.'}`);
   }
   } finally {
     autoCaptureInFlight.delete(captureKey);
   }
+}
+async function handleToolbarCaptureGesture(tabId, gestureId, gestureAt) {
+  if (!gestureId || gestureId === lastCaptureGestureId) return;
+  if (Date.now() - Number(gestureAt || 0) > 15_000) {
+    lastCaptureGestureId = gestureId;
+    return;
+  }
+  if (activeTabId == null) {
+    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    activeTabId = activeTab?.id ?? null;
+    activeWindowId = activeTab?.windowId ?? null;
+  }
+  if (tabId !== activeTabId) return;
+  lastCaptureGestureId = gestureId;
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (tab) await autoCapture(tab, { userRequested: true });
 }
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
   if (areaName === 'local' && changes.autoFollowPages) {
@@ -437,7 +461,7 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
     return;
   }
   if (areaName !== 'session' || (!changes.captureTargetTabId && !changes.captureTargetGestureId)) return;
-  const stored = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins']);
+  const stored = await chrome.storage.session.get(['captureTargetTabId', 'captureTargetOrigin', 'tabSiteOrigins', 'captureTargetGestureId', 'captureTargetGestureAt']);
   const nextTarget = stored.captureTargetTabId ?? null;
   if (nextTarget != null && activeTabId != null && nextTarget !== activeTabId) return;
   captureTargetTabId = nextTarget;
@@ -448,6 +472,9 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
     await restorePageContext(); renderHistory(); renderConversationList();
   }
   showCurrentPageState();
+  if (sidepanelReady) {
+    await handleToolbarCaptureGesture(stored.captureTargetTabId, stored.captureTargetGestureId, stored.captureTargetGestureAt);
+  }
 });
 
 captureButton.addEventListener('click', async () => {

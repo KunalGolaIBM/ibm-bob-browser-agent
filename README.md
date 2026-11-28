@@ -32,7 +32,7 @@ IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking I
 - **Two conversation modes:** use one multi-page chat, or keep separate chats by website origin.
 - **Optional automatic page following:** after you enable it and grant Chrome's optional site access, tab changes and completed navigations add bounded page snapshots to the chat.
 - **Structured page capture:** collect visible text, headings, links, table samples, image/video/audio metadata, selected text, and already-loaded video captions. An optional bounded scan can scroll to load more content and restore the original position.
-- **Local-first context:** captured pages stay in browser-session storage. Page content is sent to Bob only when you check the per-message sharing option.
+- **Local-first context:** captured pages stay in browser-session storage. Page text is sent to Bob with a question only when you check the clearly labeled per-message sharing option.
 - **Local chat backups:** export chats and captured sources to JSON or merge a backup into the current profile without overwriting existing chats.
 - **Explicit local memory:** save a short personal-context note in this Chrome profile and include it in an individual Bob message only when selected. Memory is included in local backup files.
 - **Local Bob Shell bridge:** the extension talks to a Native Messaging companion; the Bob API key stays on the companion machine. Bob's streamed response appears in the panel, and you can stop a running response.
@@ -111,13 +111,13 @@ See:
 
 ## Use the extension
 
-1. Open a normal HTTP or HTTPS page and click the Bob toolbar icon.
-2. In the side panel, choose **Add page** to capture it into the current conversation.
-3. Open other tabs and add more pages, or enable automatic following in Settings.
-4. Check **Include captured pages in this message** only when you want Bob to receive those page snapshots.
-5. Ask a question. The companion sends the request to IBM Bob Shell.
+1. Open a normal HTTP or HTTPS page and click the Bob toolbar icon once. That click adds the active page to the chat and opens the side panel.
+2. Switch to another tab and click the toolbar icon once to add that page too. In the panel, **Refresh page** recaptures the current page.
+3. To capture pages as you switch tabs without clicking the toolbar, enable automatic following in Settings.
+4. Check **Send content from N captured pages with this message** when you want the next question to include those page snapshots.
+5. Ask a question. The companion sends the request to IBM Bob Shell; the page-sharing checkbox resets after sending.
 
-Automatic following is **off by default**. Enabling it asks Chrome for optional access to tabs and HTTP/HTTPS sites. You can revoke that permission in Chrome extension settings. The sharing checkbox remains separate, so local capture does not itself send page text to Bob.
+Automatic following is **off by default**. Enabling it asks Chrome for optional access to tabs and HTTP/HTTPS sites. You can revoke that permission in Chrome extension settings. Capturing a page stores it locally; the sharing checkbox controls whether its text accompanies a specific question. Unchecked, Bob receives only your question.
 
 ### Try a synthetic page
 

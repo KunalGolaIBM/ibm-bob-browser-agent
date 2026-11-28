@@ -138,7 +138,16 @@ test('toolbar action binds the clicked tab and opens without waiting for storage
   assert.equal(storedCall[1].captureTargetTabId, 42);
   assert.equal(storedCall[1].captureTargetOrigin, 'https://example.test');
   assert.equal(storedCall[1].captureTargetGestureId, 'gesture-token');
+  assert.ok(Number.isFinite(storedCall[1].captureTargetGestureAt));
   releaseStorage();
+});
+
+test('toolbar gesture captures the selected page and page sharing is per message', async () => {
+  const sidepanel = await readFile(new URL('../extension/src/sidepanel.js', import.meta.url), 'utf8');
+  assert.match(sidepanel, /handleToolbarCaptureGesture\(latestGesture\.captureTargetTabId/);
+  assert.match(sidepanel, /autoCapture\(tab, \{ userRequested: true \}\)/);
+  assert.match(sidepanel, /pagesForMessage\(capturedPages, \$\('#include-page'\)\.checked\)/);
+  assert.match(sidepanel, /\$\('#include-page'\)\.checked = false/);
 });
 
 test('broad page access is optional and activeTab remains the default', async () => {

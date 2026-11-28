@@ -13,6 +13,7 @@
 - Expanded the AI-PDLC flow with stage gates, Agile cadence, DAG-based agent work protocol, and definitions of Ready/Done.
 - Created a product brief, requirements, initial architecture and ADR, threat model, dependency backlog/DAG, and AI-native delivery workflow.
 - Built a clean-room Chrome MV3 side panel with active-page capture, bounded visible text, unchecked per-message sharing consent, local multi-conversation storage, and delete-all.
+- Changed the toolbar gesture to capture the active page into the chat in one click, then open the panel; automatic following remains optional. Reworded page sharing so the checkbox clearly says it sends captured content with this message only, and that it resets after sending.
 - Implemented a Native Messaging host, macOS registration script, stdin prompt transport, bounded request/response handling, local companion conversation history, Ask mode, sandbox flag, cost cap, and dedicated empty working directory.
 - Added a standalone UI preview using mocked Chrome APIs and a fake companion; visually reviewed capture, unchecked page sharing, pending response, and answer states in a browser.
 - Pushed `main` to the requested `KunalGolaIBM/ibm-bob-browser-agent` repository. Small commits are signed after running `git ibmoss`; SSH has push access to this destination. The ChatGPT GitHub connector remains on the separate Gola-k account until a second account is linked in ChatGPT settings.
