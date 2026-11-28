@@ -13,11 +13,11 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T07 | Bob runtime security boundary review | P0 | T02,T05 | In progress | Document what the installed Bob CLI can execute/access, what is sent upstream, and the allowed data class for page context |
 | T08 | Conversational shell hardening | P0 | T02,T03 | Partial | Connection state, timeout, cancellation/error recovery, draft retention and request bounds verified |
 | T09 | Local persistence and deletion controls | P0 | T03 | Partial | Local conversations, data inventory, clear/export/delete UX, retention/migration behavior tested |
-| T10 | Settings foundation and Bob connection controls | P0 | T02,T03,T07 | Not started | Searchable settings shell, connection diagnostics and privacy disclosures; no extra provider tested |
+| T10 | Settings foundation and Bob connection controls | P0 | T02,T03,T07 | Partial | Settings page now switches conversation mode and displays local page-access guidance; connection and privacy control groups remain |
 | T11 | Release packaging and install/update/uninstall guide | P0 | T06-T10 | Partial | Clean install/reload/uninstall and local data deletion verified |
-| T12 | Structured Ask/read tools | P1 | T04,T05,T06,T07 | Not started | Bounded accessible page, links, headings, tables, selection and PDF text; each read is explicit/model-visible |
+| T12 | Structured Ask/read tools | P1 | T04,T05,T06,T07 | Partial | Explicit bounded text, headings, links, table samples, media metadata and selected text; PDF and accessibility-tree reads remain |
 | T13 | Streaming Ask, Stop and long-context handling | P1 | T08,T12 | Not started | Streaming Bob output, cancel, context bounds/compaction and reconnect tested |
-| T14 | Per-tab chat sessions and conversation export/import | P1 | T09,T10 | Not started | Tabs keep distinct chats; export/import retains integrity and local privacy boundary |
+| T14 | Site-session and multi-page conversation modes; export/import | P1 | T09,T10 | Partial | User can choose multi-page chat or origin-keyed site sessions; verify restoration across tabs/navigation; export/import remains |
 | T15 | Local user memory and memory location adapter | P1 | T09,T10 | Not started | User chooses local folder/native companion; inspect, export, delete, retention, encryption and migration behavior specified |
 | T16 | Bob Hive MCP integration | P1 | T05,T07,T15 | Not started | Explicit opt-in read/publish, minimum scopes, preview/consent, audit and deletion semantics |
 | T17 | Provider abstraction for future user-configured models | P1 | T08,T10,T13 | Not started | Adapter contract separated from agent; Bob adapter remains default and current test provider; Ollama is only a future test lane |
@@ -27,13 +27,15 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T21 | Workflows, teach/replay, skills and site adapters | P2 | T18-T20 | Not started | Value-free reusable workflows, user-managed trusted skills, bounded per-site rules, opt-in and injection tests |
 | T22 | Schedules, watches and background run recovery | P2 | T13,T18,T19 | Not started | User-owned alarm lifecycle, stop/pause, alert policy, tab binding and resumable run state |
 | T23 | Settings: budgets, permissions, memory, skills, integrations, advanced | P2 | T10,T15,T18-T22 | Not started | Each shipped feature has appropriate visible configuration, permissions explanation, reset and persistence tests |
-| T24 | Vision, screenshots, PDF/media and transcription | P2 | T12,T17,T18,T20 | Not started | Explicit capture, image-capable Bob path, redaction, limits, consent, format tests; no hidden recording |
+| T24 | Vision, screenshots, PDF/media and transcription | P2 | T12,T17,T18,T20 | Partial | Metadata and already-loaded captions are captured; verify Bob Shell local file/image path before implementing binary capture, video frames or generated transcripts |
 | T25 | Diagnostics, trace viewer, logs and feedback | P2 | T08,T13,T19 | Not started | Opt-in traces, local retention/deletion, secret/page-data redaction and support export preview |
 | T26 | Optional MCP/WebMCP and companion integrations | P3 | T07,T16,T18,T20,T23 | Not started | Tool discovery, source trust, scope-by-scope enablement, execution confirmation and audit trail |
 | T27 | Optional integrations: media, CAPTCHA, cloud bridge, tab recording, new-tab page | P3 | T20,T23,T24,T25 | Not started | Independent security-reviewed epics; default off and permissions justified per feature |
 | T28 | Firefox/Edge and platform packaging | P3 | T03,T06,T11,T18 | Not started | Browser-specific API adapter, native host per OS and automated browser compatibility matrix |
 | T29 | Git/GitHub source control | P0 | — | Complete | Small signed commits created with `git ibmoss`; remote push verified |
 | T30 | Multi-page chat context and animated source UX | P0 | T03,T05 | In progress | Tab change is surfaced; toolbar gesture gates capture; up to four pages persist in session storage per chat and can be removed individually; reduced-motion-aware transitions |
+| T31 | Origin-based site chat sessions | P1 | T09,T10,T30 | Implemented | Settings mode maps HTTP(S) origins to local conversations; toolbar-selected and previously selected tabs restore the matching site chat without broad tab/host permissions |
+| T32 | Structured page and media metadata capture | P1 | T12,T24 | Partial | Bounded lazy-load scroll can restore position; send headings, links, table samples, image/video/audio metadata and available video captions only with per-message consent; no binaries/transcription |
 
 ## Dependency graph
 
@@ -79,6 +81,11 @@ graph TD
  T11 --> T28
  T03 --> T30
  T05 --> T30
+ T09 --> T31
+ T10 --> T31
+ T30 --> T31
+ T12 --> T32
+ T24 --> T32
 ```
 
 ## Iteration plan

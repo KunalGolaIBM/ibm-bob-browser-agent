@@ -4,19 +4,19 @@
 
 ## Answer
 
-**No, this project does not implement all WebBrain features yet.** Current scope is a first vertical slice: Chrome side panel, explicit bounded text capture, local conversations, and a local Bob Shell companion. The user confirmed live page capture now works after the action-to-tab binding fix. Multi-page context for one chat is being added. Bob Shell remains the only provider in the implementation/test path; Ollama and other user-supplied providers are future adapter work.
+**No, this project does not implement all WebBrain features yet.** The working vertical slice includes a Chrome side panel, explicit structured page capture, local conversations, and a local Bob Shell companion. It now supports both multi-page chats and origin-based site sessions. Bob Shell remains the only provider in the implementation/test path; Ollama and other user-supplied providers are future adapter work.
 
 | WebBrain capability group | Bob Browser Agent status | Notes / next decision |
 |---|---|---|
 | Chrome MV3 side panel and action-tab binding | Complete for current flow | The user confirmed the toolbar action now opens against the page they chose, and Capture reads it. Chrome's activeTab grant is still deliberately gesture-bound. |
-| Ask/page reading | Partial | Explicit bounded visible-text capture and Bob contextual Q&A work for one captured page. Multi-page sources per chat are being implemented; structured links/forms/tables/PDF/AX tools are absent. |
+| Ask/page reading | Partial | Explicit capture includes bounded body text, headings, links, table samples, image/video/audio metadata and already-loaded video caption cues. Optional lazy-load scrolling restores the starting position. No PDF parsing, arbitrary accessibility tree, image pixels, video frames or generated transcripts yet. |
 | Browser modes and action tools | Not implemented | No Ask/Act/Dev mode separation or execution tools. User wants parity direction; mutation requires its own permission gate and threat model. |
 | Provider and model settings | Not implemented | Bob Shell is the only active runtime through the companion. Add a provider interface and settings foundation; exercise Bob only. Later model adapters, including Ollama, stay disabled/out of present test scope. |
 | Streaming, Stop and long-run lifecycle | Not implemented | Companion returns a complete answer; no streaming, cancellation, run recovery or context compaction. |
 | Plan review, agent loop, progress and completion checks | Not implemented | No structured planner, tool loop, review card, progress ledger or completion verifier. |
-| Vision, screenshots and media | Not implemented | No screenshots, PDF/image reader, recording or transcription. |
-| Conversations and export | Partial | Multiple local conversations and delete-all exist. The new design keeps a chat continuous across tabs and holds up to four captured sources per chat in browser-session storage. WebBrain instead maps chat/history to the current tab (`sidepanel.js` tab activation and `tabChat:<tabId>` session mirror around line 2610). It restores tab-specific sessions when switching tabs; it does not make every visited page a source in one chat by default. Export/import, migration, and durable run recovery remain absent. Companion also retains bounded text history locally. |
-| Settings taxonomy | Partial | No settings page. Missing model/connection, display, privacy, permissions, budgets, memory, skills, integrations, offline and advanced settings. |
+| Vision, screenshots and media | Partial | Media element metadata and already-loaded video caption cues are available. Binary screenshots/images, video frames, full transcript retrieval, recording, audio capture and speech-to-text remain unimplemented pending Bob Shell attachment verification and explicit capture design. |
+| Conversations and export | Partial | Users can choose one cross-tab chat with up to four selected page sources or separate chats keyed by HTTP(S) origin. The site-session map is local; a user's explicit Bob toolbar action supplies the origin, and known tab IDs can restore that origin while the browser session lasts. WebBrain's local `tabChat:<tabId>` strategy is the reference for switching isolated page sessions. Export/import, migration, and durable run recovery remain absent. Companion also retains bounded text history locally. |
+| Settings taxonomy | Partial | A first settings page controls conversation mode. Model/connection, display, privacy, permissions, budgets, memory, skills, integrations, offline and advanced settings remain. |
 | User memory and sync | Not implemented | Chat history is not explicit preference memory. No local memory controls, remote recall, or sync. |
 | Saved workflows and teaching | Not implemented | No saved/recorded reusable workflow format. |
 | Schedules and watches | Not implemented | No alarms, scheduled runs or page polling. |

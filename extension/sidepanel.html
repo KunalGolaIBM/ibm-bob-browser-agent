@@ -13,9 +13,12 @@
       <div class="brand-mark" aria-hidden="true">B</div>
       <div><strong>IBM Bob</strong><span>Browser companion</span></div>
     </div>
-    <button id="connection-toggle" class="connection-pill" aria-expanded="false" aria-controls="connection-info">
-      <span class="status-dot" aria-hidden="true"></span><span id="connection-label">Local companion</span>
-    </button>
+    <div class="header-actions">
+      <button id="open-settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button>
+      <button id="connection-toggle" class="connection-pill" aria-expanded="false" aria-controls="connection-info">
+        <span class="status-dot" aria-hidden="true"></span><span id="connection-label">Local companion</span>
+      </button>
+    </div>
   </header>
 
   <section id="connection-info" class="connection-info" hidden>
@@ -59,6 +62,7 @@
       <label><input id="include-page" type="checkbox"><span id="sharing-label">Include captured pages in this message</span></label>
       <span id="sharing-origin" class="sharing-origin">Page text stays local until you check this.</span>
     </div>
+    <label class="deep-scan-control"><input id="deep-scan" type="checkbox"><span>Scroll through the page to load more content, then restore my position</span></label>
     <label class="sr-only" for="question">Message IBM Bob</label>
     <textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea>
     <div class="composer-bottom">

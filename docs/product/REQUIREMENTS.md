@@ -12,6 +12,9 @@
 | FR-06 | Show companion connection and request status. | Implemented; there is no editable remote endpoint in this local-only design |
 | FR-07 | Support plain Bob chat without page context. | Implemented |
 | FR-08 | Load the Bob API key only inside the companion process from ignored local `.env`. | Implemented; key is never sent to extension |
+| FR-09 | Let the user choose multi-page chats or separate origin-based site sessions in Settings. | Implemented; local preference, explicit toolbar selection |
+| FR-10 | In multi-page mode, retain up to four explicitly captured page sources in one chat; in site-session mode, restore the chat for a previously selected HTTP(S) origin. | Implemented; page contexts remain browser-session scoped |
+| FR-11 | Capture bounded page structure, media metadata, available loaded caption cues, and optionally scroll to load more content while restoring the user's scroll position. | Implemented; no binary image/video or generated audio transcript capture yet |
 
 ## Non-functional requirements
 
@@ -24,7 +27,13 @@
 
 ## Acceptance criteria for page Q&A
 
-Given a normal website tab is active and the side panel is open, when the user clicks **Capture**, the extension extracts bounded visible text and shows the page origin without contacting Bob. Before sending, the page-sharing checkbox is unchecked. If the user leaves it unchecked, only the question reaches the companion. If the user checks it, that message includes the captured title, URL, selected text, and bounded visible text. A local Bob answer is displayed in the same conversation. If the companion is missing or fails, the UI shows an actionable error and preserves the user's draft. The browser assistant has no API that can click, navigate, submit, or modify the active page.
+Given a normal website tab is active and the side panel is open, when the user clicks **Add page**, the extension extracts bounded text and structure, and media metadata without contacting Bob. Optional deep scan scrolls in bounded passes and restores the original scroll position. Before sending, page sharing is unchecked. If the user checks it, that message includes the captured page snapshot; available, already-loaded caption cues are included, while media files are not. A local Bob answer is displayed in the same conversation. If the companion is missing or fails, the UI shows an actionable error and preserves the user's draft. The browser assistant has no API that can click, navigate, submit, or modify the active page.
+
+## Conversation modes
+
+- **Multi-page chat:** one selected conversation follows the user across tabs; up to four captured pages can be attached to a message.
+- **Site session:** one conversation is mapped to each HTTP(S) origin. Opening Bob on a previously selected tab restores that origin's chat; switching to a known tab also restores its origin session. The toolbar action remains the explicit page-selection gesture. No host-wide or `tabs` permission is requested.
+- Changing modes does not delete the other mode's conversations. Site origin mappings and conversation history are local; captured page snapshots are browser-session scoped and are sent only when selected in the composer.
 
 ## Privacy requirements
 

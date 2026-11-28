@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { MAX_CAPTURED_PAGES, pagesForMessage, upsertCapturedPage } from '../extension/src/page-context.js';
+import { assignConversationToSite, conversationForSite, normalizeConversationMode, originForSiteSession } from '../extension/src/conversation-context.js';
+import { scanPage } from '../extension/src/page-scan.js';
 
 test('captured page sources accumulate, refresh in place, and stay bounded', () => {
   let pages = [];
@@ -30,6 +32,56 @@ test('page text is omitted unless the user selects it for this message', () => {
   assert.deepEqual(pagesForMessage(pages, true), pages);
 });
 
+test('site sessions restore by website origin and reject unsupported schemes', () => {
+  assert.equal(originForSiteSession('https://example.test/path?q=1'), 'https://example.test');
+  assert.equal(originForSiteSession('file:///tmp/page.html'), '');
+  assert.equal(originForSiteSession('chrome://extensions'), '');
+  const sessions = assignConversationToSite({}, 'https://example.test', 'chat-a');
+  assert.equal(conversationForSite('https://example.test', sessions), 'chat-a');
+  assert.equal(conversationForSite('https://other.test', sessions), '');
+  assert.equal(normalizeConversationMode('unknown'), 'multi-page');
+});
+
+test('page scanner restores scroll and returns bounded structure plus available captions', async () => {
+  const original = { window: globalThis.window, document: globalThis.document, location: globalThis.location, getSelection: globalThis.getSelection };
+  const pageWindow = { innerHeight: 400, scrollY: 55, scrollTo(_x, y) { this.scrollY = Math.max(0, Math.min(y, 600)); } };
+  const video = {
+    textTracks: [{ language: 'en', label: 'English', cues: [{ startTime: 1.2, text: 'A synthetic caption' }] }],
+    duration: 30, poster: 'https://example.test/poster.jpg', title: 'Synthetic clip',
+    getAttribute() { return ''; }, closest() { return null; },
+  };
+  globalThis.window = pageWindow;
+  globalThis.location = { href: 'https://example.test/article' };
+  globalThis.getSelection = () => ({ toString: () => 'selected phrase' });
+  globalThis.document = {
+    title: 'Synthetic article',
+    documentElement: { scrollHeight: 1_000 },
+    body: { scrollHeight: 1_000, innerText: 'Article body with lazy loaded sections.' },
+    querySelectorAll(selector) {
+      if (selector === 'h1,h2,h3,h4,h5,h6') return [{ tagName: 'H1', innerText: 'Heading' }];
+      if (selector === 'a[href]' || selector === 'table' || selector === 'audio') return [];
+      if (selector === 'video') return [video];
+      return [];
+    },
+    images: [{ alt: 'Graph', src: 'https://example.test/graph.png', currentSrc: 'https://example.test/graph.png', naturalWidth: 80, naturalHeight: 40 }],
+  };
+  try {
+    const page = await scanPage({ deepScan: true });
+    assert.equal(page.title, 'Synthetic article');
+    assert.equal(page.text, 'Article body with lazy loaded sections.');
+    assert.equal(page.headings[0].text, 'Heading');
+    assert.equal(page.images[0].alt, 'Graph');
+    assert.equal(page.videos[0].captions[0].segments[0].text, 'A synthetic caption');
+    assert.equal(page.deepScanComplete, true);
+    assert.equal(pageWindow.scrollY, 55);
+  } finally {
+    for (const key of Object.keys(original)) {
+      if (original[key] === undefined) delete globalThis[key];
+      else globalThis[key] = original[key];
+    }
+  }
+});
+
 test('toolbar action binds the clicked tab and opens without waiting for storage', async () => {
   const calls = [];
   let onClicked;
@@ -41,19 +93,27 @@ test('toolbar action binds the clicked tab and opens without waiting for storage
     },
     runtime: { onInstalled: { addListener() {} } },
     action: { onClicked: { addListener(listener) { onClicked = listener; } } },
-    storage: { session: { set(value) { calls.push(['store', value]); return new Promise((resolve) => { releaseStorage = resolve; }); } } },
+    storage: { session: {
+      get(key) { calls.push(['get', key]); return Promise.resolve({ tabSiteOrigins: {} }); },
+      set(value) { calls.push(['store', value]); return new Promise((resolve) => { releaseStorage = resolve; }); },
+    } },
   };
   vm.runInNewContext(await readFile(new URL('../extension/src/service-worker.js', import.meta.url), 'utf8'), {
     chrome,
     crypto: { randomUUID: () => 'gesture-token' },
+    URL,
     console,
   });
 
-  onClicked({ id: 42 });
-  assert.deepEqual(calls.map(([name]) => name), ['behavior', 'store', 'open']);
-  assert.equal(calls[1][1].captureTargetTabId, 42);
-  assert.equal(calls[1][1].captureTargetGestureId, 'gesture-token');
+  onClicked({ id: 42, url: 'https://example.test/page' });
+  assert.deepEqual(calls.map(([name]) => name), ['behavior', 'get', 'open']);
   assert.equal(calls[2][1].tabId, 42);
+  await Promise.resolve();
+  await Promise.resolve();
+  const storedCall = calls.find(([name]) => name === 'store');
+  assert.equal(storedCall[1].captureTargetTabId, 42);
+  assert.equal(storedCall[1].captureTargetOrigin, 'https://example.test');
+  assert.equal(storedCall[1].captureTargetGestureId, 'gesture-token');
   releaseStorage();
 });
 
