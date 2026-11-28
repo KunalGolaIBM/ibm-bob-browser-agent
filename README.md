@@ -146,7 +146,7 @@ node scripts/package-extension.mjs
 
 The script stages only `extension/`, checks the MV3 manifest/assets and rejects secret-like files or key material. It writes `dist/ibm-bob-browser-agent-<version>.zip`; review the archive and complete the release gates in [deployment and storage](docs/architecture/DEPLOYMENT_AND_STORAGE.md) before distributing it.
 
-The test suite covers page capture and sharing contracts, site-session mapping, backup/memory consent, manifest boundaries, Bob prompt/stream parsing, native-host streaming and cancellation, and generic MCP protocol behavior. The live macOS Bob Shell stream smoke test passed against the installed 1.0.4 CLI. Live Chrome permission prompts and Bob Hive discovery still require a reachable local environment.
+The test suite covers page capture and sharing contracts, site-session mapping, backup/memory consent, manifest boundaries, Bob prompt/stream parsing, native-host streaming and cancellation, and generic MCP protocol behavior. The live macOS Bob Shell stream smoke test passed against the installed 1.0.4 CLI. Bob Hive initialization, all 17 tool schemas, and a synthetic-member read-only tool call now pass over VPN; authenticated project operations remain unverified.
 
 ## Privacy and security
 
@@ -165,7 +165,7 @@ See [the threat model](docs/security/THREAT_MODEL.md) for the current boundaries
 - Bob Shell v2 argument construction is implemented and contract-tested, but only the installed v1.0.4 runtime has been used live. Verify the v2 read-only tool-group configuration against a current Bob Shell installation before release.
 - A Bob Shell local-MCP smoke test initialized/listed a disposable tool and emitted a tool request, but the server received zero `tools/call` requests even when the tool was explicitly allowed. Bob Shell use of Bob Hive is not verified; extension Settings MCP connections are separate.
 - Binary image analysis, screenshot forwarding, video-frame extraction, audio capture, and generated transcription are not implemented.
-- Bob Hive registration, project selection, shared research publishing, OAuth, and stdio MCP transports are not implemented. The Streamable HTTP client passes protocol tests against a synthetic server; the supplied internal Bob Hive hostname did not resolve in this environment, so live discovery and registration tools are unknown.
+- Bob Hive registration, authenticated project selection, shared research publishing, OAuth, and stdio MCP transports are not implemented. The Streamable HTTP client passes synthetic tests and live unauthenticated discovery over VPN. The advertised registration tool creates a member and rotates its key when repeated; no registration was run.
 - Memory is local to the browser profile and companion. Remote storage, shared team projects, and local-folder/VM storage adapters are roadmap work.
 - Saved personal memory is stored as plain text in `chrome.storage.local`; it is not encrypted by this extension. Sharing is unchecked by default.
 - The current auto-follow flow retains up to four captured pages per chat.

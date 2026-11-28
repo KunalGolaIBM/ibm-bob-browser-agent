@@ -21,7 +21,7 @@
 | Saved workflows and teaching | Not implemented | No saved/recorded reusable workflow format. |
 | Schedules and watches | Not implemented | No alarms, scheduled runs or page polling. |
 | Skills and site adapters | Not implemented | No trusted skills management or site-specific guidance. Bob's local CLI has not been given browser/MCP access. |
-| WebMCP / MCP / Bob Hive | Partial | Settings can connect to generic Streamable HTTP MCP servers, list tools, and run a selected tool after explicit per-call confirmation. Bob Hive discovery failed at DNS, so no project or registration operations are known. WebMCP, stdio and OAuth remain unsupported. |
+| WebMCP / MCP / Bob Hive | Partial | Settings can connect to generic Streamable HTTP MCP servers, list tools, and run a selected tool after explicit per-call confirmation. Bob Hive is now reachable over the IBM VPN; all 17 schemas and an unauthenticated synthetic-member read-only call were verified. Real member project flows remain unauthenticated. WebMCP, stdio and OAuth remain unsupported. |
 | Dev tools and diagnostics | Not implemented | No source/style/debug inspection, trace viewer, browser network/debugger integration or telemetry. |
 | Tabs/groups and browser recording | Partial | Active-tab changes and completed navigations can now automatically add a bounded local snapshot when the user opts into optional broad page access. WebBrain keeps its normal chat state per tab; our optional auto-follow instead adds selected browsing pages to the current chat. Tab groups and recording remain unimplemented. |
 | Integrations | Not implemented | No CAPTCHA providers, cloud bridge, social-media tools or new-tab replacement. Keep as optional later epics. |
