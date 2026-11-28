@@ -37,6 +37,16 @@
       </label>
       <p id="auto-follow-access">Off. This uses only the temporary access granted by the Bob toolbar button.</p>
     </section>
+    <section class="settings-note portability-card">
+      <strong>Move your local research</strong>
+      <p>Export chats with their captured page snapshots, or merge a previous backup into this browser profile. Imports never replace existing chats. The backup contains no Bob Shell API key.</p>
+      <div class="portability-actions">
+        <button id="export-backup" class="secondary-button">Export chats</button>
+        <button id="import-backup" class="secondary-button">Import backup</button>
+        <input id="backup-file" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p id="backup-status" class="status-line" role="status" aria-live="polite">Backups are created on this device.</p>
+    </section>
     <p id="settings-status" class="status-line" role="status" aria-live="polite">Settings are stored on this device.</p>
     <section class="settings-note">
       <strong>Automatic page access is optional</strong>

@@ -17,7 +17,7 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T11 | Release packaging and install/update/uninstall guide | P0 | T06-T10 | Partial | Clean install/reload/uninstall and local data deletion verified |
 | T12 | Structured Ask/read tools | P1 | T04,T05,T06,T07 | Partial | Explicit bounded text, headings, links, table samples, media metadata and selected text; PDF and accessibility-tree reads remain |
 | T13 | Streaming Ask, Stop and long-context handling | P1 | T08,T12 | Not started | Streaming Bob output, cancel, context bounds/compaction and reconnect tested |
-| T14 | Site-session and multi-page conversation modes; export/import | P1 | T09,T10 | Partial | User can choose multi-page chat or origin-keyed site sessions; verify restoration across tabs/navigation; export/import remains |
+| T14 | Site-session and multi-page conversation modes; export/import | P1 | T09,T10 | Partial | User can choose both modes; local JSON export/import includes chats and captured page sources, imports merge without overwriting, and companion credentials are excluded; live browser file-flow validation remains |
 | T15 | Local user memory and memory location adapter | P1 | T09,T10 | Not started | User chooses local folder/native companion; inspect, export, delete, retention, encryption and migration behavior specified |
 | T16 | Bob Hive MCP integration | P1 | T05,T07,T15 | Not started | Explicit opt-in read/publish, minimum scopes, preview/consent, audit and deletion semantics |
 | T17 | Provider abstraction for future user-configured models | P1 | T08,T10,T13 | Not started | Adapter contract separated from agent; Bob adapter remains default and current test provider; Ollama is only a future test lane |

@@ -24,6 +24,7 @@
 - Reloaded the unpacked extension in Chrome and confirmed the new Settings page, site-session setting and Add page control. The synthetic local page was captured; its content remained local and the sharing box stayed unchecked.
 - Expanded the local WebBrain audit to cover product feature groups, settings sections, tab capture/side-panel gesture flow, agent architecture, permissions/trust and the staged feature roadmap. All current integration tests remain Bob-only; future provider adapters are not enabled in the current validation path.
 - Added optional automatic page following: the Settings toggle requests Chrome's optional `tabs` and HTTP/HTTPS site permissions in response to the user's click; when enabled, active-tab switches and completed navigations add bounded local snapshots to the active chat. Per-message sharing consent remains separate and unchecked. Live Chrome permission-prompt and real-tab-switch validation is still pending.
+- Added local JSON backup export/import for conversations and captured page sources. Imports merge new chat IDs and preserve existing chats; the backup format does not include Bob Shell credentials. Live browser download/file-picker validation is pending.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
@@ -41,5 +42,5 @@
 2. Verify that automatically captured page content reaches Bob only after checking the per-message sharing box.
 3. Add browser runtime tests for tab activation, stale grants, denied access, and both conversation modes.
 4. Test Bob Shell's local image/file attachment route, then implement images and video frames with explicit size and sharing controls; treat audio transcription as a separate opt-in capability.
-5. Add export/import and a settings foundation for display, privacy, memory, storage, and integrations.
+5. Expand settings for display, privacy, memory, storage, and integrations, then validate the export/import flow in Chrome.
 6. Proceed through the WebBrain feature parity/DAG plan with IBM Bob Shell as the only provider in current integration tests.

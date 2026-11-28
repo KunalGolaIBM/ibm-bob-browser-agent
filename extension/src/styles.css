@@ -109,3 +109,6 @@ main { padding: 12px 14px; flex: 1; min-height: 0; overflow-y: auto; }
 .settings-toggle { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; cursor: pointer; }
 .settings-toggle > span > span { display: block; color: var(--muted); margin-top: 5px; font-size: 11px; line-height: 1.5; }
 .settings-toggle input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--blue); }
+.portability-card { margin-top: 14px; }
+.portability-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.portability-card .status-line { margin-bottom: 0; }

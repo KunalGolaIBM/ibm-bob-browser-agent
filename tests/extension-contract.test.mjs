@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { MAX_CAPTURED_PAGES, pagesForMessage, upsertCapturedPage } from '../extension/src/page-context.js';
 import { assignConversationToSite, conversationForSite, normalizeConversationMode, originForSiteSession } from '../extension/src/conversation-context.js';
 import { scanPage } from '../extension/src/page-scan.js';
+import { BACKUP_FORMAT, MAX_BACKUP_BYTES, createBackup, mergeBackup, parseBackup } from '../extension/src/data-portability.js';
 
 test('captured page sources accumulate, refresh in place, and stay bounded', () => {
   let pages = [];
@@ -30,6 +31,25 @@ test('page text is omitted unless the user selects it for this message', () => {
   const pages = [{ url: 'https://example.test/a' }, { url: 'https://example.test/b' }];
   assert.deepEqual(pagesForMessage(pages, false), []);
   assert.deepEqual(pagesForMessage(pages, true), pages);
+});
+
+test('backup import validates its format, bounds captured pages, and merges without replacing existing chats', () => {
+  const backup = createBackup({
+    conversations: [{ id: 'imported-chat', title: 'Research', messages: [{ role: 'user', text: 'Question' }] }],
+    siteConversationIds: { 'https://example.test': 'imported-chat' },
+    pageContexts: { 'imported-chat': [{ id: 'page', title: 'Source', url: 'https://example.test/article', text: 'Captured text' }] },
+  });
+  const parsed = parseBackup(JSON.stringify(backup));
+  assert.equal(parsed.conversations[0].title, 'Research');
+  assert.equal(parsed.pageContexts['imported-chat'][0].text, 'Captured text');
+  assert.equal(parsed.siteConversationIds['https://example.test'], 'imported-chat');
+  const merged = mergeBackup([{ id: 'existing-chat', title: 'Keep me' }], { 'existing-chat': [] }, parsed);
+  assert.equal(merged.importedCount, 1);
+  assert.equal(merged.conversations[0].id, 'existing-chat');
+  assert.equal(merged.pageContexts['imported-chat'].length, 1);
+  assert.throws(() => parseBackup(JSON.stringify({ ...backup, format: 'wrong' })), /supported/);
+  assert.throws(() => parseBackup('x'.repeat(MAX_BACKUP_BYTES + 1)), /5 MB/);
+  assert.equal(backup.format, BACKUP_FORMAT);
 });
 
 test('site sessions restore by website origin and reject unsupported schemes', () => {

@@ -16,6 +16,7 @@
 | FR-10 | In multi-page mode, retain up to four explicitly captured page sources in one chat; in site-session mode, restore the chat for a previously selected HTTP(S) origin. | Implemented; page contexts remain browser-session scoped |
 | FR-11 | Capture bounded page structure, media metadata, available loaded caption cues, and optionally scroll to load more content while restoring the user's scroll position. | Implemented; no binary image/video or generated audio transcript capture yet |
 | FR-12 | Optionally follow active-tab changes and completed navigations, adding bounded snapshots to the current chat after the user grants Chrome's optional HTTP/HTTPS page access. | Implemented in code; requires user enablement and live Chrome permission-flow validation |
+| FR-13 | Export conversations and captured page sources to a local backup, and merge a supported backup into the current profile without overwriting existing chats. | Implemented in code; file picker/download flow needs live browser validation |
 
 ## Non-functional requirements
 
@@ -34,6 +35,7 @@ Given a normal website tab is active and the side panel is open, when the user c
 
 - **Multi-page chat:** one selected conversation follows the user across tabs; up to four captured pages can be attached to a message.
 - **Automatic page following:** off by default. When enabled in Settings, the extension captures HTTP/HTTPS pages after tab switches and completed navigation; snapshots remain local until the page-sharing option is checked for a Bob message.
+- **Backup:** Settings can export conversations and captured page sources, or merge an exported JSON backup. Import never overwrites existing chats; no Bob Shell credentials are included.
 - **Site session:** one conversation is mapped to each HTTP(S) origin. Opening Bob on a previously selected tab restores that origin's chat; with automatic following enabled, a newly visited origin also opens its own site chat and captures the page. Without that option, the toolbar action remains the explicit page-selection gesture.
 - Changing modes does not delete the other mode's conversations. Site origin mappings and conversation history are local; captured page snapshots are browser-session scoped and are sent only when selected in the composer.
 
