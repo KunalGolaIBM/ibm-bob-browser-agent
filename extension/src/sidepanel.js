@@ -29,6 +29,32 @@ const pending = new Map();
 const autoCaptureInFlight = new Set();
 
 function setStatus(text) { statusEl.textContent = text; }
+function prepareCompletionSound() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    const context = new AudioContextClass();
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    return context;
+  } catch { return null; }
+}
+function playCompletionSound(context) {
+  if (!context) return;
+  try {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 660;
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.06, context.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.14);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.15);
+    oscillator.addEventListener('ended', () => context.close());
+  } catch { /* Sound is optional; chat must still work if audio is unavailable. */ }
+}
 function setConnection(state, label) {
   const control = $('#connection-toggle');
   control.dataset.state = state;
@@ -458,6 +484,7 @@ $('#composer').addEventListener('submit', async (event) => {
   if (!text) return;
   const pages = pagesForMessage(capturedPages, $('#include-page').checked);
   $('#include-page').checked = false;
+  const completionAudio = appearancePreferences.sounds ? prepareCompletionSound() : null;
   const requestId = crypto.randomUUID();
   const userNode = renderMessage('user', text);
   setBusy(true);
@@ -473,7 +500,7 @@ $('#composer').addEventListener('submit', async (event) => {
     await saveHistory();
     setConnection('connected', 'Bob Shell');
     setStatus('Response received from your local Bob Shell companion.');
-    if (appearancePreferences.sounds) playCompletionSound();
+    if (completionAudio) playCompletionSound(completionAudio);
   } catch (error) {
     userNode.remove();
     renderMessage('assistant', error.message || 'The Bob Shell companion is unavailable.', true);
@@ -493,25 +520,6 @@ $('#new-chat').addEventListener('click', async () => {
     siteConversationIds = assignConversationToSite(siteConversationIds, siteSessionOrigin(), conversationId);
     await chrome.storage.local.set({ siteConversationIds });
   }
-
-function playCompletionSound() {
-  try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    const context = new AudioContextClass();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = 660;
-    gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.06, context.currentTime + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.14);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.15);
-    oscillator.addEventListener('ended', () => context.close());
-  } catch { /* Sound is optional; chat must still work if audio is unavailable. */ }
 }
   renderHistory();
   await saveHistory();
