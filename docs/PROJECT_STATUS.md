@@ -1,7 +1,7 @@
 # Project status
 
 **Updated:** 2026-11-28  
-**Phase:** Bob Shell vertical slice; optional automatic page following, local backups, and initial Streamable HTTP MCP tooling implemented
+**Phase:** Bob Shell vertical slice; streaming/Stop, opt-in local memory, release ZIP builder, and generic Streamable HTTP MCP tooling implemented
 
 ## Completed
 
@@ -30,24 +30,30 @@
 - Re-ran a harmless live request through the updated native companion and installed IBM Bob Shell 1.0.4; Bob returned the expected `READY` response. No page content was included.
 - Added a generic Streamable HTTP MCP settings connector with discovery and per-call confirmation. Credentials stay transient; only server name and URL persist. Protocol tests use a synthetic server. The provided Bob Hive hostname returned DNS `ENOTFOUND`, so its actual tool list, authentication, member registration, and project operations remain unknown.
 - Refreshed the top-level README into an open-source project guide with installation, setup, usage, test, security, and roadmap sections.
+- Added stream-json response rendering and a Stop action that terminates the active Bob process; successful responses are saved only after completion. The final live Native Messaging-to-Bob smoke test passed on the installed v1.0.4 runtime with a harmless prompt and no page content.
+- Added an optional, bounded personal memory note in Settings. It remains local and is omitted from Bob requests unless the user checks the per-message sharing box. Backup/export includes the note; current local storage is not encrypted.
+- Added a Bob Shell capability catalog covering documented tool groups, built-ins, slash commands, MCP setup, transports, non-interactive behavior, and ACP. A disposable Bob CLI MCP test recognized a test server configuration but made zero MCP tool calls. Bob Shell MCP therefore remains unverified from this extension.
+- Re-tested the supplied Bob Hive URL; DNS still returns `ENOTFOUND`, before authentication or MCP initialization. No credentials were sent and no Bob Hive tools/projects were discovered.
+- Added deployment/storage guidance recommending no product backend or database for the first local-companion release, plus a versioned extension-only ZIP builder. The ZIP builder ran successfully and confirmed its archive contains the manifest at the root without `.env` or key material.
+- Ran 21 Node tests successfully, JavaScript syntax checks, HTML parsing, diff checks, and the extension archive build. Added and pushed signed commits `0101f0a` and `66cc4c3` to the IBM-owned remote.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
 
-- The installed CLI does not expose the execute/MCP-disable flags shown in the separate `bob run` interface, so its tool isolation must be reviewed before sharing sensitive page text.
-- Bob Shell 1.x support ends 2027-01-06; migrate the companion to a verified 2.0.9+ adapter before relying on this integration long term.
+- The installed CLI is Bob Shell v1.0.4. The v1 adapter sets a synthetic MCP allowlist entry and sandbox; the v2 command builder disables documented tool groups, but live v2 compatibility and tool restrictions remain unverified. Bob Shell 1.x support ends 2027-01-06; test the adapter against a supported 2.0.9+ installation before relying on it long term.
 - Binary image/video capture and audio transcription are not implemented. IBM Bob Shell's local CLI image/file attachment path still needs a direct integration test before implementing binary media forwarding.
-- Bob Hive live integration is not verified; the current environment cannot resolve the server address and no member/key values were supplied. Project selection, create/register, research publishing, and deletion remain unimplemented.
+- Bob Hive live integration is not verified; the current environment cannot resolve the server address. Project selection, create/register, research publishing, and deletion remain unimplemented.
 - Bob Hive, remote VM memory, browser actions, and Firefox are not implemented.
 - Project is licensed MIT; the adapted Page Assist helper retains its separate MIT notice in `THIRD_PARTY_NOTICES.md`. Cebian code is not included.
 - Chrome Native Messaging setup requires the unpacked extension ID, running the registration script, and restarting Chrome.
-- GitHub CLI authentication is unavailable. The current destination repository is public; the ChatGPT GitHub connector is still connected to Gola-k and cannot push code.
+- The current in-app Chrome extension still needs a reload before it contains these latest source changes. Live Chrome navigation, permission, and memory UI checks remain.
 
 ## Next work, in order
 
-1. Enable automatic page following in Chrome Settings and grant its optional site access; validate tab switches, completed navigations, and denial/revocation behavior live.
-2. Verify that automatically captured page content reaches Bob only after checking the per-message sharing box.
-3. Add browser runtime tests for tab activation, stale grants, denied access, and both conversation modes.
-4. Test Bob Shell's local image/file attachment route, then implement images and video frames with explicit size and sharing controls; treat audio transcription as a separate opt-in capability.
-5. Expand settings for display, privacy, memory, storage, and integrations, then validate the export/import flow in Chrome.
-6. Proceed through the WebBrain feature parity/DAG plan with IBM Bob Shell as the only provider in current integration tests.
+1. Reload the unpacked extension and validate automatic following, page changes, permission denial/revocation, both conversation modes, streaming Stop, and the opt-in memory controls in Chrome.
+2. Add browser runtime coverage for tab activation, stale grants, denied access, and both conversation modes.
+3. Verify the Bob Shell adapter on a supported 2.x installation and design a Bob-owned MCP/ACP path only after a local fixture tool is demonstrably invoked with a reliable approval boundary.
+4. Retry Bob Hive from a network that resolves its host; inspect advertised schemas and auth behavior before implementing project selection, registration, or publishing.
+5. Test Bob Shell's local image/file attachment route before implementing image pixels or video frames; treat audio transcription as a separate opt-in capability.
+6. Expand settings for privacy, memory destinations, retention and integrations; validate the export/import flow in Chrome.
+7. Complete store privacy disclosures, platform-specific signed companion installers, clean install/uninstall and cross-platform packaging before any public release.
