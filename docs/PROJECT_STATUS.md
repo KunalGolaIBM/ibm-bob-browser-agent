@@ -1,7 +1,7 @@
 # Project status
 
 **Updated:** 2026-11-28  
-**Phase:** Bob Shell vertical slice verified in Chrome; multi-page/site-session choice and structured page capture implemented
+**Phase:** Bob Shell vertical slice verified in Chrome; optional automatic active-page following implemented in code
 
 ## Completed
 
@@ -15,7 +15,7 @@
 - Built a clean-room Chrome MV3 side panel with active-page capture, bounded visible text, unchecked per-message sharing consent, local multi-conversation storage, and delete-all.
 - Implemented a Native Messaging host, macOS registration script, stdin prompt transport, bounded request/response handling, local companion conversation history, Ask mode, sandbox flag, cost cap, and dedicated empty working directory.
 - Added a standalone UI preview using mocked Chrome APIs and a fake companion; visually reviewed capture, unchecked page sharing, pending response, and answer states in a browser.
-- Created a private GitHub remote and pushed the project. Small commits were signed after running `git ibmoss`; GitHub marks the latest signature Verified. The push used the default authenticated SSH transport because the alias's transport key maps to a different GitHub account.
+- Pushed `main` to the requested `KunalGolaIBM/ibm-bob-browser-agent` repository. Small commits are signed after running `git ibmoss`; SSH has push access to this destination. The ChatGPT GitHub connector remains on the separate Gola-k account until a second account is linked in ChatGPT settings.
 - The first real Bob response exposed a CLI output-format mismatch; the companion parser was fixed and a second harmless request returned the expected answer. The companion now also limits itself to one concurrent Bob process.
 - Loaded the unpacked extension in Chrome, registered the Native Messaging host for extension ID `phocaeomdnjklekifkgflobmjcbfgeja`, restarted Chrome, and verified a harmless question and real Bob Shell answer in the extension side panel. The API key stayed in the local companion.
 - The user confirmed live capture works. Reproducing the prior active-tab issue led to a fix based on WebBrain's `background.js`: disable persisted `openPanelOnActionClick` and call `sidePanel.open()` synchronously inside `action.onClicked` before awaiting storage.
@@ -23,6 +23,7 @@
 - Extended capture to headings, links, small table samples, image/video/audio metadata, already-loaded video caption cues, selected text, and optional bounded lazy-load scrolling with scroll restoration. These snapshots stay local unless the per-message sharing checkbox is selected.
 - Reloaded the unpacked extension in Chrome and confirmed the new Settings page, site-session setting and Add page control. The synthetic local page was captured; its content remained local and the sharing box stayed unchecked.
 - Expanded the local WebBrain audit to cover product feature groups, settings sections, tab capture/side-panel gesture flow, agent architecture, permissions/trust and the staged feature roadmap. All current integration tests remain Bob-only; future provider adapters are not enabled in the current validation path.
+- Added optional automatic page following: the Settings toggle requests Chrome's optional `tabs` and HTTP/HTTPS site permissions in response to the user's click; when enabled, active-tab switches and completed navigations add bounded local snapshots to the active chat. Per-message sharing consent remains separate and unchecked. Live Chrome permission-prompt and real-tab-switch validation is still pending.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
@@ -32,13 +33,13 @@
 - Bob Hive, remote VM memory, browser actions, and Firefox are not implemented.
 - Project is licensed MIT; the adapted Page Assist helper retains its separate MIT notice in `THIRD_PARTY_NOTICES.md`. Cebian code is not included.
 - Chrome Native Messaging setup requires the unpacked extension ID, running the registration script, and restarting Chrome.
-- GitHub CLI authentication is unavailable; the private repo was created in the existing browser session and pushed over the already authenticated SSH account. GitHub verifies the latest signed commit; local verification reports no allowed-signers principal.
+- GitHub CLI authentication is unavailable. The current destination repository is public; the ChatGPT GitHub connector is still connected to Gola-k and cannot push code.
 
 ## Next work, in order
 
-1. Validate site-session restoration across tabs and navigation, and validate the multi-page mode switch against saved conversations.
-2. Verify that captured page content reaches Bob only after checking the per-message sharing box.
-3. Add browser runtime tests for tab activation, stale grants, denied access, and both mode transitions.
-4. Test Bob Shell's local image/file attachment route, then design image and video-frame capture with explicit size and sharing controls; treat audio transcription as a separate opt-in capability.
-5. Validate local data deletion, timeouts, and companion failure states.
+1. Enable automatic page following in Chrome Settings and grant its optional site access; validate tab switches, completed navigations, and denial/revocation behavior live.
+2. Verify that automatically captured page content reaches Bob only after checking the per-message sharing box.
+3. Add browser runtime tests for tab activation, stale grants, denied access, and both conversation modes.
+4. Test Bob Shell's local image/file attachment route, then implement images and video frames with explicit size and sharing controls; treat audio transcription as a separate opt-in capability.
+5. Add export/import and a settings foundation for display, privacy, memory, storage, and integrations.
 6. Proceed through the WebBrain feature parity/DAG plan with IBM Bob Shell as the only provider in current integration tests.

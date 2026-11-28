@@ -16,14 +16,14 @@
 | Plan review, agent loop, progress and completion checks | Not implemented | No structured planner, tool loop, review card, progress ledger or completion verifier. |
 | Vision, screenshots and media | Partial | Media element metadata and already-loaded video caption cues are available. Binary screenshots/images, video frames, full transcript retrieval, recording, audio capture and speech-to-text remain unimplemented pending Bob Shell attachment verification and explicit capture design. |
 | Conversations and export | Partial | Users can choose one cross-tab chat with up to four selected page sources or separate chats keyed by HTTP(S) origin. The site-session map is local; a user's explicit Bob toolbar action supplies the origin, and known tab IDs can restore that origin while the browser session lasts. WebBrain's local `tabChat:<tabId>` strategy is the reference for switching isolated page sessions. Export/import, migration, and durable run recovery remain absent. Companion also retains bounded text history locally. |
-| Settings taxonomy | Partial | A first settings page controls conversation mode. Model/connection, display, privacy, permissions, budgets, memory, skills, integrations, offline and advanced settings remain. |
+| Settings taxonomy | Partial | Settings currently controls conversation mode and optional automatic page following. WebBrain's reviewed taxonomy includes General/Display, Models, Permissions & Privacy, Budgets, Memory, Skills, Integrations, Offline and Advanced; these remain staged work. |
 | User memory and sync | Not implemented | Chat history is not explicit preference memory. No local memory controls, remote recall, or sync. |
 | Saved workflows and teaching | Not implemented | No saved/recorded reusable workflow format. |
 | Schedules and watches | Not implemented | No alarms, scheduled runs or page polling. |
 | Skills and site adapters | Not implemented | No trusted skills management or site-specific guidance. Bob's local CLI has not been given browser/MCP access. |
 | WebMCP / MCP / Bob Hive | Not implemented | Future opt-in integration after the local Bob boundary and data-sharing contract are validated. |
 | Dev tools and diagnostics | Not implemented | No source/style/debug inspection, trace viewer, browser network/debugger integration or telemetry. |
-| Tabs/groups and browser recording | Not implemented | No per-tab state binding beyond the broken active capture path, tab groups, or recorder. |
+| Tabs/groups and browser recording | Partial | Active-tab changes and completed navigations can now automatically add a bounded local snapshot when the user opts into optional broad page access. WebBrain keeps its normal chat state per tab; our optional auto-follow instead adds selected browsing pages to the current chat. Tab groups and recording remain unimplemented. |
 | Integrations | Not implemented | No CAPTCHA providers, cloud bridge, social-media tools or new-tab replacement. Keep as optional later epics. |
 | Cross-browser support | Not implemented | Current packaging targets macOS Chrome Native Messaging. Firefox/Edge portability is later work. |
 
@@ -33,7 +33,7 @@ The WebBrain Chrome manifest requests broad capabilities including `debugger`, c
 
 ## Future sequencing
 
-1. Keep the verified toolbar binding and capture flow; add active-tab changes and a source list so multiple pages can join one chat only through explicit capture (P0).
+1. Keep verified toolbar binding and explicit capture as the default; optional automatic page following is now implemented behind a Chrome permission request and requires live permission-flow validation (P0).
 2. Add regression coverage for action timing, tab switching/navigation, stale tabs, permission denial and capture-to-chat consent (P0).
 3. Add structured Ask tools, streaming/cancel, export/delete and first settings page (P1). WebBrain's per-tab isolation remains a reference pattern; this product intentionally allows user-selected cross-tab sources in one chat.
 4. Add explicit memory/storage options and Bob Hive/MCP contract work (P1, opt-in).

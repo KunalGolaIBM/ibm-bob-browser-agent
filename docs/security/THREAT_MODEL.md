@@ -12,7 +12,7 @@ Untrusted web page -> extension capture; extension -> local companion via Native
 
 - **Indirect prompt injection in page text:** label page content as untrusted data, isolate it from system/developer policy, never grant actions based on it; MVP has no action tools.
 - **Unauthorized companion use:** Native Messaging host manifest allowlists the installed extension ID; validate the extension ID and host registration during setup.
-- **Sensitive page leakage:** explicit capture and send, origin preview, bounded extraction, local endpoint default, no telemetry.
+- **Sensitive page leakage:** explicit capture by default; optional automatic capture requires an in-settings Chrome permission grant for HTTP/HTTPS pages, displays a permission explanation, stores snapshots locally, and still requires per-message consent before sending to Bob. Origin preview, bounded extraction, local endpoint default, no telemetry.
 - **Credential theft:** no API keys in extension JS/storage; companion owns secrets; redact logs.
 - **Stored XSS in chat rendering:** render messages as text; sanitize any Markdown with a vetted renderer before later enabling it.
 - **Oversized/malicious content:** capture/request quotas, timeout, truncation notice, response validation.
@@ -25,4 +25,4 @@ MVP stores local chat text and page context only if needed to reconstruct chat; 
 
 ## Permission baseline
 
-Use `sidePanel`, `activeTab`, `scripting`, and `storage`; avoid broad host permissions, `tabs`, cookies, webRequest and background capture. Add permissions only with a story, data-flow update and review.
+Default permissions are `sidePanel`, `activeTab`, `scripting`, `storage`, and `nativeMessaging`. `tabs` plus all HTTP/HTTPS origins are declared optional and requested only when the user enables automatic page following in Settings. Never request cookies or webRequest for this product. Automatic snapshots remain local and do not imply consent to share them with Bob.

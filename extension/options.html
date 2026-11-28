@@ -30,10 +30,17 @@
         <span class="mode-copy"><strong>Separate chat per website</strong><span>Keep a conversation for each website origin. When you open Bob on that site again, its chat returns automatically.</span></span>
       </label>
     </fieldset>
+    <section class="settings-note settings-control">
+      <label class="settings-toggle" for="auto-follow-pages">
+        <span><strong>Automatically follow and capture pages</strong><span>When you switch tabs or navigate, add the loaded page to the current chat. Page content stays on this device until you choose to include it in a message.</span></span>
+        <input id="auto-follow-pages" type="checkbox">
+      </label>
+      <p id="auto-follow-access">Off. This uses only the temporary access granted by the Bob toolbar button.</p>
+    </section>
     <p id="settings-status" class="status-line" role="status" aria-live="polite">Settings are stored on this device.</p>
     <section class="settings-note">
-      <strong>Page access stays explicit</strong>
-      <p>Changing chat mode does not read pages. Click the Bob toolbar icon on a page to select it, then choose what to capture and share.</p>
+      <strong>Automatic page access is optional</strong>
+      <p>Turning on automatic capture asks Chrome for access to HTTP and HTTPS pages so the extension can follow tab changes. You can turn it off here or revoke access in Chrome extension settings. Sending any captured content to IBM Bob still requires checking the page-sharing option in the chat.</p>
     </section>
   </main>
   <script type="module" src="src/options.js"></script>

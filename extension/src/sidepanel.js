@@ -21,7 +21,10 @@ let captureTargetOrigin = '';
 let lastCaptureTargetOrigin = '';
 let conversationMode = CONVERSATION_MODES.MULTI_PAGE;
 let siteConversationIds = {};
+let autoFollowPages = false;
+const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
 const pending = new Map();
+const autoCaptureInFlight = new Set();
 
 function setStatus(text) { statusEl.textContent = text; }
 function setConnection(state, label) {
@@ -125,10 +128,11 @@ async function clearCaptured() {
   await persistPageContexts();
 }
 async function load() {
-  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds']);
+  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages']);
   conversations = state.conversations || [];
   conversationMode = normalizeConversationMode(state.conversationMode);
   siteConversationIds = state.siteConversationIds && typeof state.siteConversationIds === 'object' ? state.siteConversationIds : {};
+  autoFollowPages = state.autoFollowPages === true && await chrome.permissions.contains(AUTO_PAGE_ACCESS);
   conversationId = state.multiPageConversationId || state.conversationId || conversationId;
   if (!conversations.length) conversations.push({ id: conversationId, title: 'New chat', messages: [], updatedAt: new Date().toISOString() });
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -271,7 +275,7 @@ function setBusy(busy) {
 }
 
 chrome.tabs.onActivated.addListener((info) => {
-  // Tab activation only provides tab identifiers here; page access remains gated
+  // Without the optional automatic-follow permission, page access stays gated
   // by the explicit toolbar action and its temporary activeTab grant.
   if (activeWindowId != null && info.windowId !== activeWindowId) return;
   activeTabId = info.tabId;
@@ -288,13 +292,19 @@ chrome.tabs.onActivated.addListener((info) => {
       renderConversationList();
     }
     showCurrentPageState();
-    if (captureTargetTabId !== activeTabId) setStatus('New tab selected. Click the Bob toolbar icon on that tab to add it to this chat.');
+    if (autoFollowPages) {
+      const tab = await chrome.tabs.get(info.tabId);
+      await autoCapture(tab);
+    } else if (captureTargetTabId !== activeTabId) setStatus('New tab selected. Click the Bob toolbar icon on that tab to add it to this chat.');
   }).catch(() => {
     captureTargetTabId = null;
     showCurrentPageState();
   });
 });
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'complete' && tabId === activeTabId && autoFollowPages) {
+    chrome.tabs.get(tabId).then(autoCapture).catch((error) => setStatus(`Could not follow this page: ${error.message}`));
+  }
   if (tabId !== activeTabId || !changeInfo.url) return;
   // Same-tab navigation can revoke activeTab's temporary grant; require a fresh
   // toolbar gesture even though the tab identifier did not change.
@@ -305,9 +315,60 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     return chrome.storage.session.set({ tabSiteOrigins, captureTargetOrigin: '' });
   }).catch(() => {});
   showCurrentPageState();
-  setStatus('This tab navigated. Click the Bob toolbar icon again to enable capture for the new page.');
+  if (!autoFollowPages) setStatus('This tab navigated. Click the Bob toolbar icon again to enable capture for the new page.');
 });
+async function autoCapture(tab) {
+  if (!autoFollowPages || !tab?.id || !/^https?:/.test(tab.url || '')) return;
+  const captureKey = `${tab.id}:${tab.url}`;
+  if (autoCaptureInFlight.has(captureKey)) return;
+  autoCaptureInFlight.add(captureKey);
+  try {
+  if (!(await chrome.permissions.contains(AUTO_PAGE_ACCESS))) {
+    autoFollowPages = false;
+    await chrome.storage.local.set({ autoFollowPages: false });
+    setStatus('Chrome page access was revoked. Automatic page following is off.');
+    return;
+  }
+  const origin = safeOrigin(tab.url);
+  captureTargetTabId = tab.id;
+  captureTargetOrigin = origin;
+  if (conversationMode === CONVERSATION_MODES.SITE_SESSION) {
+    await activateSiteConversation(origin);
+    await restorePageContext();
+    renderHistory();
+    renderConversationList();
+  }
+  showCurrentPageState();
+  if (capturedPages.some((page) => page.url === tab.url)) return;
+  if (capturedPages.length >= MAX_CAPTURED_PAGES) {
+    setStatus(`Automatic following found “${tab.title || 'a page'}”, but this chat already has ${MAX_CAPTURED_PAGES} pages. Remove a source to continue.`);
+    return;
+  }
+  try {
+    const [result] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scanPage, args: [{ deepScan: false }] });
+    if (activeTabId !== tab.id || !result?.result) return;
+    const page = { ...result.result, id: crypto.randomUUID(), tabId: tab.id };
+    const update = upsertCapturedPage(capturedPages, page);
+    if (!update.added) return;
+    capturedPages = update.pages;
+    await persistPageContexts();
+    renderSources();
+    setStatus(`Automatically added “${page.title || 'Untitled page'}” to this chat. It stays local until you choose to include it in a message.`);
+  } catch (error) {
+    setStatus(`Could not automatically capture this page: ${error.message || 'Chrome denied access.'}`);
+  }
+  } finally {
+    autoCaptureInFlight.delete(captureKey);
+  }
+}
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
+  if (areaName === 'local' && changes.autoFollowPages) {
+    autoFollowPages = changes.autoFollowPages.newValue === true && await chrome.permissions.contains(AUTO_PAGE_ACCESS);
+    if (autoFollowPages && activeTabId != null) {
+      const tab = await chrome.tabs.get(activeTabId).catch(() => null);
+      if (tab) await autoCapture(tab);
+    }
+  }
   if (areaName === 'local' && changes.conversationMode) {
     conversationMode = normalizeConversationMode(changes.conversationMode.newValue);
     const local = await chrome.storage.local.get(['siteConversationIds', 'multiPageConversationId']);

@@ -11,6 +11,8 @@
     "storage",
     "nativeMessaging"
   ],
+  "optional_permissions": ["tabs"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "src/service-worker.js",
     "type": "module"

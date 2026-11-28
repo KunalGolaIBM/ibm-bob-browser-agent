@@ -34,8 +34,9 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T28 | Firefox/Edge and platform packaging | P3 | T03,T06,T11,T18 | Not started | Browser-specific API adapter, native host per OS and automated browser compatibility matrix |
 | T29 | Git/GitHub source control | P0 | — | Complete | Small signed commits created with `git ibmoss`; remote push verified |
 | T30 | Multi-page chat context and animated source UX | P0 | T03,T05 | In progress | Tab change is surfaced; toolbar gesture gates capture; up to four pages persist in session storage per chat and can be removed individually; reduced-motion-aware transitions |
-| T31 | Origin-based site chat sessions | P1 | T09,T10,T30 | Implemented | Settings mode maps HTTP(S) origins to local conversations; toolbar-selected and previously selected tabs restore the matching site chat without broad tab/host permissions |
+| T31 | Origin-based site chat sessions | P1 | T09,T10,T30 | Implemented | Settings mode maps HTTP(S) origins to local conversations; automatic following can capture new origins after optional page access is granted |
 | T32 | Structured page and media metadata capture | P1 | T12,T24 | Partial | Bounded lazy-load scroll can restore position; send headings, links, table samples, image/video/audio metadata and available video captions only with per-message consent; no binaries/transcription |
+| T33 | Optional automatic page following | P1 | T10,T30,T32 | Implemented; live permission flow pending | Settings requests optional `tabs` and HTTP/HTTPS host access only after an explicit user toggle; active-tab changes and completed navigations add bounded local snapshots; message sharing remains separately unchecked |
 
 ## Dependency graph
 
@@ -77,6 +78,7 @@ graph TD
  T23 --> T27
  T24 --> T27
  T25 --> T27
+ T10 --> T33 --> T32
  T06 --> T28
  T11 --> T28
  T03 --> T30

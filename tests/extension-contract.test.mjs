@@ -117,9 +117,11 @@ test('toolbar action binds the clicked tab and opens without waiting for storage
   releaseStorage();
 });
 
-test('extension does not request broad tab or host access', async () => {
+test('broad page access is optional and activeTab remains the default', async () => {
   const manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
   assert.ok(!manifest.permissions.includes('tabs'));
   assert.deepEqual(manifest.host_permissions || [], []);
   assert.ok(manifest.permissions.includes('activeTab'));
+  assert.deepEqual(manifest.optional_permissions, ['tabs']);
+  assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
 });
