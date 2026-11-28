@@ -37,7 +37,7 @@
     const sessionChanged=listeners(), tabActivated=listeners(), tabUpdated=listeners();
     let pageAccessGranted=false;
     const samplePages=[
-      {id:1,windowId:1,title:'Sample product overview',url:'https://example.test/product-overview',text:'This sample page describes a lightweight browser research assistant. It captures readable page text only after the user chooses Add page. The user can then decide whether to include that text with a question.'},
+      {id:1,windowId:1,title:'Sample product overview',url:'https://example.test/product-overview',text:'This sample page describes a lightweight browser research assistant. Add page attaches its readable context to the chat. The context is included with Bob messages by default and can be disabled in Settings.'},
       {id:2,windowId:1,title:'Sample pricing and launch notes',url:'https://example.test/pricing',text:'The sample launch plan targets Jaipur. The starter plan costs 12 credits per month. These sample details are synthetic and do not describe a real company.'}
     ];
     let activeIndex=0;
