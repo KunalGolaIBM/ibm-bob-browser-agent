@@ -20,7 +20,7 @@ Priority: P0 MVP, P1 next, P2 later. Sequence IDs establish dependency order; in
 | T14 | Bob Hive MCP retrieval/publish | P1 | T02,T09,T12 | Deferred | Selective retrieval and review-before-publish |
 | T15 | Cross-browser support | P2 | T03,T10 | Deferred | Browser-specific adapter/build plan |
 | T16 | Browser actions / automation | P2 | T09,T14 | Deferred | Per-tool grants, action previews and confirmations |
-| T17 | Git/GitHub source control | P0 | — | Complete | `.env` excluded, private GitHub remote pushed, six `git ibmoss`-signed commits; push uses authenticated owner SSH transport |
+| T17 | Git/GitHub source control | P0 | — | Complete | `.env` excluded, private GitHub remote pushed, small `git ibmoss`-signed commits; push uses authenticated owner SSH transport |
 
 ```mermaid
 graph TD
@@ -51,6 +51,6 @@ graph TD
 - **Sprint 1 (browser shell):** T03-T05 — implemented; mocked UI reviewed.
 - **Sprint 2 (connected Q&A):** T06-T08 — local companion response verified; Chrome connection pending.
 - **Sprint 3 (hardening):** T09-T11 — active; next critical path is extension install and Native Messaging verification.
-- **DevEx:** T17 — private GitHub remote is live with six small commits; run `git ibmoss` before each commit. Push with the default authenticated SSH transport because the alias's transport key maps to another GitHub account.
+- **DevEx:** T17 — private GitHub remote is live with small signed commits; run `git ibmoss` before each commit. Push with the default authenticated SSH transport because the alias's transport key maps to another GitHub account.
 
 Estimate stories only after T02 clarifies native host/ACP complexity. Do not promise Bob Hive or remote VM dates before interface/security research.
