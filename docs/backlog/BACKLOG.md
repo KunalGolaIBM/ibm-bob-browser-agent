@@ -9,7 +9,7 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T03 | MV3 panel shell and side-panel action handling | P0 | T01 | Complete | User confirmed toolbar action opens the panel with the correct active tab bound |
 | T04 | Active-tab capture and local preview | P0 | T03 | Complete | User confirmed Chrome captures the active synthetic page after clicking the Bob toolbar icon |
 | T05 | Per-message page-sharing consent and Bob contextual Q&A | P0 | T02,T04 | In progress | Multi-page list is per chat; sharing defaults off; captured source set is sent only when checked |
-| T06 | Chrome regression harness for permissions and gesture timing | P0 | T03,T04 | Not started | Verifies action event ordering, tab binding, stale tabs, access denial and send-consent behavior |
+| T06 | Chrome regression harness for permissions and gesture timing | P0 | T03,T04 | In progress | Node contract tests cover synchronous action/tab binding, source accumulation/cap, consent payload and least-privilege manifest; live Chrome navigation and denial cases remain to verify |
 | T07 | Bob runtime security boundary review | P0 | T02,T05 | In progress | Document what the installed Bob CLI can execute/access, what is sent upstream, and the allowed data class for page context |
 | T08 | Conversational shell hardening | P0 | T02,T03 | Partial | Connection state, timeout, cancellation/error recovery, draft retention and request bounds verified |
 | T09 | Local persistence and deletion controls | P0 | T03 | Partial | Local conversations, data inventory, clear/export/delete UX, retention/migration behavior tested |

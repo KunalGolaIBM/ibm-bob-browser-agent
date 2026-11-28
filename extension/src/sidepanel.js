@@ -1,3 +1,5 @@
+import { MAX_CAPTURED_PAGES, pagesForMessage, upsertCapturedPage } from './page-context.js';
+
 const $ = (selector) => document.querySelector(selector);
 const statusEl = $('#status');
 const messagesEl = $('#messages');
@@ -6,7 +8,6 @@ const sendButton = $('#send');
 const questionEl = $('#question');
 const hostName = 'com.ibm.bob_browser_agent';
 let nativePort = null;
-const MAX_CAPTURED_PAGES = 4;
 let capturedPages = [];
 let conversationId = crypto.randomUUID();
 let history = [];
@@ -302,9 +303,9 @@ captureButton.addEventListener('click', async () => {
     const [result] = results;
     if (!result?.result) throw new Error('The page did not return readable text.');
     const page = { ...result.result, id: crypto.randomUUID(), tabId: tab.id };
-    const existingIndex = capturedPages.findIndex((item) => item.url === page.url);
-    if (existingIndex >= 0) capturedPages[existingIndex] = { ...page, id: capturedPages[existingIndex].id };
-    else capturedPages.push(page);
+    const update = upsertCapturedPage(capturedPages, page);
+    if (!update.added) throw new Error(`This chat already has ${MAX_CAPTURED_PAGES} pages. Remove one before adding another.`);
+    capturedPages = update.pages;
     await persistPageContexts();
     renderSources();
     setStatus(`Added “${page.title || 'Untitled page'}” to this chat. Captured page text stays local until you choose to include it.`);
@@ -325,7 +326,7 @@ $('#composer').addEventListener('submit', async (event) => {
   event.preventDefault();
   const text = questionEl.value.trim();
   if (!text) return;
-  const pages = $('#include-page').checked ? capturedPages : [];
+  const pages = pagesForMessage(capturedPages, $('#include-page').checked);
   $('#include-page').checked = false;
   const requestId = crypto.randomUUID();
   const userNode = renderMessage('user', text);
