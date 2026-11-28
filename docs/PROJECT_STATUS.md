@@ -15,6 +15,7 @@
 - Built a clean-room Chrome MV3 side panel with active-page capture, bounded visible text, unchecked per-message sharing consent, local multi-conversation storage, and delete-all.
 - Implemented a Native Messaging host, macOS registration script, stdin prompt transport, bounded request/response handling, local companion conversation history, Ask mode, sandbox flag, cost cap, and dedicated empty working directory.
 - Added a standalone UI preview using mocked Chrome APIs and a fake companion; visually reviewed capture, unchecked page sharing, pending response, and answer states in a browser.
+- Created a private GitHub remote and pushed the project. Four small local commits were signed after running `git ibmoss`; the push used the default authenticated SSH transport because the alias's transport key maps to a different GitHub account.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
@@ -24,10 +25,11 @@
 - Bob Hive, remote VM memory, browser actions, and Firefox are not implemented.
 - Project is licensed MIT; the adapted Page Assist helper retains its separate MIT notice in `THIRD_PARTY_NOTICES.md`. Cebian code is not included.
 - Chrome Native Messaging setup requires the unpacked extension ID, running the registration script, and restarting Chrome.
+- GitHub CLI authentication is unavailable; the private repo was created in the existing browser session and pushed over the already authenticated SSH account. The IBM OSS signing key produced valid SSH signatures locally, though local verification reports no allowed-signers principal.
 
 ## Next work, in order
 
-1. Verify the exact installed Bob CLI invocation and its sandbox/tool restrictions without using sensitive page content; then make one user-approved low-sensitivity inference call.
-2. Load the unpacked extension in Chrome, register its extension ID, restart Chrome, and verify Native Messaging end-to-end.
-3. Validate prompt-injection handling, page-sharing consent, local data deletion, timeouts, and companion failure states.
+1. Load the unpacked extension in Chrome, register its extension ID, restart Chrome, and verify Native Messaging end-to-end.
+2. Validate prompt-injection handling, page-sharing consent, local data deletion, timeouts, and companion failure states.
+3. Confirm GitHub marks the SSH signatures as verified; configure the allowed-signers file if local verification is required.
 4. Decide whether to adopt ACP or Bob Hive MCP after the first vertical slice is stable; preserve explicit per-send consent and data-retention controls.
