@@ -47,6 +47,46 @@
       </div>
       <p id="backup-status" class="status-line" role="status" aria-live="polite">Backups are created on this device.</p>
     </section>
+    <section class="settings-note mcp-card">
+      <strong>Connect an MCP server</strong>
+      <p>Discover tools from Bob Hive or another Streamable HTTP MCP server. Credentials are sent to the local companion for this connection and are not saved in extension storage.</p>
+      <form id="mcp-form" class="mcp-form">
+        <label>Server name <input id="mcp-name" type="text" maxlength="100" placeholder="Bob Hive"></label>
+        <label>Streamable HTTP URL <input id="mcp-url" type="url" required maxlength="2000" placeholder="https://mcp.example.com/mcp"></label>
+        <div class="mcp-credential-grid">
+          <label>Bob Hive member <input id="bobhive-member" type="text" autocomplete="off" spellcheck="false" placeholder="Optional"></label>
+          <label>Bob Hive key <input id="bobhive-key" type="password" autocomplete="new-password" placeholder="Optional"></label>
+        </div>
+        <label>Additional HTTP headers (JSON)
+          <textarea id="mcp-headers" rows="3" spellcheck="false" placeholder='{"Authorization":"Bearer …"}'></textarea>
+        </label>
+        <p class="mcp-help">For an HTTP server, credentials must be sent as headers. Environment variables apply to local stdio MCP servers, which this connector does not launch.</p>
+        <button id="mcp-connect" class="secondary-button" type="submit">Test connection and list tools</button>
+      </form>
+      <p id="mcp-status" class="status-line" role="status" aria-live="polite">Not connected.</p>
+      <section id="mcp-tools-section" class="mcp-tools-section" hidden>
+        <strong id="mcp-server-title">Available tools</strong>
+        <div id="mcp-tool-list" class="mcp-tool-list"></div>
+        <div id="mcp-call-panel" class="mcp-call-panel" hidden>
+          <strong id="mcp-selected-tool"></strong>
+          <p id="mcp-selected-description"></p>
+          <label>Tool arguments (JSON)
+            <textarea id="mcp-arguments" rows="6" spellcheck="false">{}</textarea>
+          </label>
+          <button id="mcp-run-tool" class="secondary-button" type="button">Review and run this tool</button>
+          <pre id="mcp-result" class="mcp-result" hidden></pre>
+        </div>
+      </section>
+    </section>
+    <dialog id="mcp-approval-dialog" class="mcp-approval-dialog">
+      <h2>Review MCP tool call</h2>
+      <p id="mcp-approval-description"></p>
+      <pre id="mcp-approval-arguments"></pre>
+      <div class="portability-actions">
+        <button id="mcp-cancel-call" class="secondary-button" type="button">Cancel</button>
+        <button id="mcp-approve-call" class="secondary-button" type="button">Approve and run</button>
+      </div>
+    </dialog>
     <p id="settings-status" class="status-line" role="status" aria-live="polite">Settings are stored on this device.</p>
     <section class="settings-note">
       <strong>Automatic page access is optional</strong>

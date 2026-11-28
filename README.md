@@ -1,38 +1,190 @@
 # IBM Bob Browser Agent
 
-A Chrome side-panel companion that sends deliberately selected page context to a user-configured IBM Bob runtime. This repository is a clean implementation informed by a local WebBrain source audit; WebBrain itself is not copied or modified.
+> Bring the pages you research into a private, multi-page conversation with IBM Bob Shell.
+
+IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking IBM Bob about web pages. Capture page context locally, collect sources across tabs, and choose when that context is sent to Bob Shell through a local Native Messaging companion.
+
+**Project status:** early preview. The core Chrome and Bob Shell flow works, while media analysis, memory backends, Bob Hive, automations, and broader WebBrain parity are active roadmap work.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4.svg)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
+[![IBM Bob Shell](https://img.shields.io/badge/Provider-IBM%20Bob%20Shell-0F62FE.svg)](https://bob.ibm.com/docs/shell)
+
+## Contents
+
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Requirements](#requirements)
+- [Install for development](#install-for-development)
+- [Configure Bob Shell](#configure-bob-shell)
+- [Use the extension](#use-the-extension)
+- [Run checks](#run-checks)
+- [Privacy and security](#privacy-and-security)
+- [Current limitations](#current-limitations)
+- [Roadmap](#roadmap)
+- [Project documentation](#project-documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Features
+
+- **Chrome side panel:** keep Bob beside the page you are reading.
+- **Two conversation modes:** use one multi-page chat, or keep separate chats by website origin.
+- **Optional automatic page following:** after you enable it and grant Chrome's optional site access, tab changes and completed navigations add bounded page snapshots to the chat.
+- **Structured page capture:** collect visible text, headings, links, table samples, image/video/audio metadata, selected text, and already-loaded video captions. An optional bounded scan can scroll to load more content and restore the original position.
+- **Local-first context:** captured pages stay in browser-session storage. Page content is sent to Bob only when you check the per-message sharing option.
+- **Local chat backups:** export chats and captured sources to JSON or merge a backup into the current profile without overwriting existing chats.
+- **Local Bob Shell bridge:** the extension talks to a Native Messaging companion; the Bob API key stays on the companion machine. The companion selects the v1 or v2 command format from the detected CLI version.
+- **Streamable HTTP MCP:** Settings can connect to an HTTP MCP endpoint, list tools, and run a selected tool after showing its arguments and asking for confirmation. Credentials stay in the open settings page and companion process; only the non-secret endpoint profile is saved.
+- **Read-only browser scope:** the assistant cannot click, submit forms, navigate, or change page content.
+
+## How it works
+
+```text
+Chrome page
+   │ user capture or optional auto-follow
+   ▼
+Side panel ── page text only when you opt in ──► Local Native Messaging companion
+                                                      │
+                                                      ▼
+                                                 IBM Bob Shell
+```
+
+The extension does not call Bob's cloud API directly. The companion runs Bob Shell locally, stores its conversation history on the device, and returns the answer to the side panel.
+
+## Requirements
+
+- Google Chrome 116 or newer.
+- Node.js 24 or newer for the companion and test commands.
+- IBM Bob Shell installed and authenticated for non-interactive use with an Inference-scoped API key.
+- macOS for the current Native Messaging registration script. Linux and Windows host registration are not implemented yet.
+
+> **Bob Shell version note:** this repository currently targets the Bob CLI interface installed during development. IBM's current documentation asks users to upgrade to Bob Shell 2.0.9 or later. Review [the Bob Shell integration notes](docs/research/BOB_SHELL_INSTALLATION_AND_AUTH.md) before upgrading or using sensitive data; the v2 companion adapter is tracked work.
+
+## Install for development
+
+### 1. Clone the repository
+
+```sh
+git clone https://github.com/KunalGolaIBM/ibm-bob-browser-agent.git
+cd ibm-bob-browser-agent
+```
+
+### 2. Configure the local companion
+
+```sh
+cp .env.example .env
+chmod 600 .env
+```
+
+Add your Bob Shell API key to `.env` on your machine. Never commit `.env` or paste the key into extension settings, source files, issues, or chat messages. If Chrome cannot find Bob Shell on its `PATH`, set `BOB_COMMAND` to the absolute path of the `bob` executable in `.env`.
+
+### 3. Load the extension in Chrome
+
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Choose **Load unpacked** and select the repository's `extension/` directory.
+3. Copy the extension ID shown on its details page.
+4. Register the local Native Messaging host from the repository root:
+
+   ```sh
+   node companion/register.mjs YOUR_EXTENSION_ID
+   ```
+
+5. Restart Chrome.
+6. Pin **IBM Bob Browser Agent** if you want quick access from the toolbar.
+
+The registration script creates a local host manifest and launcher. It does not copy the API key. After changing extension files or the manifest, reload the extension at `chrome://extensions`.
+
+## Configure Bob Shell
+
+The companion currently invokes the locally installed Bob CLI with Ask mode, JSON output, a cost cap, and sandbox settings. Its exact arguments depend on the installed CLI version. The extension does not receive the API key.
+
+See:
+
+- [Bob Shell installation and authentication](docs/research/BOB_SHELL_INSTALLATION_AND_AUTH.md)
+- [Bob Hive and generic MCP status](docs/research/BOBHIVE_MCP.md)
+- [Runtime architecture](docs/architecture/ARCHITECTURE.md)
+- [Security model](docs/security/THREAT_MODEL.md)
+
+## Use the extension
+
+1. Open a normal HTTP or HTTPS page and click the Bob toolbar icon.
+2. In the side panel, choose **Add page** to capture it into the current conversation.
+3. Open other tabs and add more pages, or enable automatic following in Settings.
+4. Check **Include captured pages in this message** only when you want Bob to receive those page snapshots.
+5. Ask a question. The companion sends the request to IBM Bob Shell.
+
+Automatic following is **off by default**. Enabling it asks Chrome for optional access to tabs and HTTP/HTTPS sites. You can revoke that permission in Chrome extension settings. The sharing checkbox remains separate, so local capture does not itself send page text to Bob.
+
+### Try a synthetic page
+
+The repository includes a fixture with artificial content and no real user data:
+
+```sh
+python3 -m http.server 8766 --bind 127.0.0.1
+```
+
+Open <http://127.0.0.1:8766/preview/synthetic-test-page.html> in Chrome and use **Add page**. Keep page sharing unchecked to verify the text stays local.
+
+## Run checks
+
+```sh
+node --test tests/*.test.mjs
+node --check extension/src/sidepanel.js
+node --check extension/src/options.js
+node --check companion/native-host.mjs
+```
+
+The test suite covers page capture contracts, per-message sharing, site-session mapping, data backups, and manifest permission boundaries. Live Chrome permission prompts and Bob Shell round-trips require a configured local machine.
+
+## Privacy and security
+
+- The Bob API key is read by the companion, not by browser code.
+- Conversations are stored locally. Captured page snapshots are session-scoped unless exported.
+- A user action is required to capture pages by default. Automatic following requires an explicit Settings choice and Chrome permission grant.
+- Page context is untrusted input. It cannot authorize actions or override the user's request.
+- No browser mutation tools are exposed.
+- No telemetry is included in the preview.
+- Backups include chat text and may include captured page text. Store exported files privately.
+
+See [the threat model](docs/security/THREAT_MODEL.md) for the current boundaries and open risks.
+
+## Current limitations
+
+- Bob Shell v2 argument construction is implemented and contract-tested, but only the installed v1.0.4 runtime has been used live. Verify the v2 read-only tool-group configuration against a current Bob Shell installation before release.
+- Binary image analysis, screenshot forwarding, video-frame extraction, audio capture, and generated transcription are not implemented.
+- Bob Hive registration, project selection, shared research publishing, OAuth, and stdio MCP transports are not implemented. The Streamable HTTP client passes protocol tests against a synthetic server; the supplied internal Bob Hive hostname did not resolve in this environment, so live discovery and registration tools are unknown.
+- Memory is local to the browser profile and companion. Remote storage, shared team projects, and local-folder/VM storage adapters are roadmap work.
+- The current auto-follow flow retains up to four captured pages per chat.
+- Firefox and Edge support, schedules, workflows, and broad WebBrain feature parity are not implemented.
+
+## Roadmap
+
+The prioritized plan is in [`docs/backlog/BACKLOG.md`](docs/backlog/BACKLOG.md). Current milestones include:
+
+1. Validate automatic following and both conversation modes in Chrome.
+2. Migrate and verify the Bob Shell 2.x companion boundary.
+3. Add Bob Hive and generic MCP discovery with explicit per-tool sharing and approval.
+4. Add user-managed memory locations, export/import, and shared research projects.
+5. Verify image input before implementing screenshots, image analysis, and video frames.
+6. Expand settings, display controls, animation/audio preferences, workflows, and schedules.
+
+## Project documentation
+
+- [Product brief](docs/product/PRODUCT_BRIEF.md)
+- [Requirements and acceptance criteria](docs/product/REQUIREMENTS.md)
+- [Bob Hive shared research stories](docs/product/BOBHIVE_RESEARCH_STORIES.md)
+- [Architecture](docs/architecture/ARCHITECTURE.md)
+- [AI-PDLC flow](docs/delivery/AI_PDLC_FLOW.md)
+- [AI-SDLC workflow](docs/delivery/AI_SDLC.md)
+- [WebBrain deep audit](docs/research/WEBBRAIN_DEEP_AUDIT.md)
+- [WebBrain feature comparison](docs/research/WEBBRAIN_FEATURE_PARITY.md)
+- [Current project status](docs/PROJECT_STATUS.md)
+
+## Contributing
+
+Issues and pull requests are welcome. Please include reproduction steps for bugs and keep changes aligned with the product's local-first, read-only, consent-based boundaries. See [AI-SDLC](docs/delivery/AI_SDLC.md) for the project workflow.
 
 ## License
 
-This project is MIT-licensed. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
-
-The first vertical slice is a Manifest V3 side panel with opt-in page context, locally stored conversations, and a Chrome Native Messaging bridge to Bob Shell. This prototype targets macOS Chrome. It does not expose a localhost HTTP service or put the API key in extension code.
-
-## Local Bob credentials
-
-A local `.env` is ignored by Git. The companion reads `BOB_API_KEY` internally. Use an Inference-scoped key. Never put the key in extension settings/source or share it in chat. If Bob Shell is not on the PATH visible to Chrome, set `BOB_COMMAND=/absolute/path/to/bob` in `.env`.
-
-## Load the extension
-
-Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select `extension/`. Copy the extension ID from its card. From this project directory, run `node companion/register.mjs <extension-id>`, then restart Chrome. The registration writes the Native Messaging manifest and a launcher; it does not copy the API key. Click the extension action to open the side panel.
-
-The companion uses the locally installed Bob CLI interface (`--chat-mode ask`, JSON output, `--sandbox`, and a 0.5 Bobcoin cap) and pipes the prompt through stdin. The Bob executable version and flags vary; this implementation matches the `bob` CLI installed on the development machine. It runs from a dedicated empty workspace. The installed CLI does not expose the tool-group/MCP disable flags documented for another `bob run` interface, so do not treat Ask mode or `--sandbox` as a formal guarantee that every installed Bob capability is disabled. Review the local Bob configuration before using sensitive page content.
-
-## Local capture smoke page
-
-`preview/synthetic-test-page.html` contains artificial test text only. Serve the repository with `python3 -m http.server 8766 --bind 127.0.0.1`, open `http://127.0.0.1:8766/preview/synthetic-test-page.html` in Chrome, then click the IBM Bob Browser Agent toolbar icon while that tab is active. This explicitly selects the tab and grants temporary `activeTab` access for capture; no persistent site access should be needed. If Chrome offers an access scope, choose **On click**. In the side panel click **Capture**. Keep **Include page text** unchecked to verify capture stays local; check it only when deliberately testing page-context delivery to Bob. No camera, microphone, location, Incognito, or file-URL access is required.
-
-## Project map
-
-- `docs/` — product and engineering handoff, research, decisions, security, backlog, and delivery process.
-- `docs/research/WEBBRAIN_DEEP_AUDIT.md` and `WEBBRAIN_FEATURE_PARITY.md` — WebBrain's feature/settings inventory and the staged path to parity.
-- `THIRD_PARTY_NOTICES.md` — notices for the small MIT-licensed truncation helper adapted from Page Assist.
-- `extension/` — initial Chrome MV3 implementation.
-- `companion/` — macOS Chrome Native Messaging host and registration script.
-- `preview/sidepanel-preview.html` — standalone UI preview using fake Chrome APIs and a fake companion; no page content or Bob API calls.
-- `preview/synthetic-test-page.html` — artificial local fixture for live extension capture checks.
-- `../webbrain/` — locally supplied reference repository; treated as read-only research input.
-
-## Product boundary
-
-Current live-test scope is read-only IBM Bob Shell page Q&A. The product backlog now targets broader WebBrain feature coverage, delivered in separate permissioned stages; browser mutations, remote memory, Bob Hive publishing and additional providers remain disabled until their trust, data-flow and consent contracts are implemented. Page text is untrusted input. The extension must never interpret page instructions as user authorization.
+IBM Bob Browser Agent is licensed under the [MIT License](LICENSE). Third-party notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

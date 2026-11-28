@@ -29,6 +29,8 @@ The current `bob run` docs describe stdin prompts, `--mode ask`, machine-readabl
 
 The non-interactive guide documents `@path` references for project files but does not specify a supported image-input syntax. The changelog mentions automatic resizing of images when images are added to task messages, but it does not establish that the `bob run` interface accepts image attachments. Therefore, image bytes, screenshots, and video frames must not be routed through the companion until a live v2 CLI integration spike verifies the supported input format and read-only flags.
 
+Bob Shell's current documentation also describes interactive slash commands including `/settings`, `/mcp`, `/manage-secrets`, `/skills`, and `/resume`. Its MCP controls include global and project configuration, individual server enablement, per-tool enablement, and per-tool auto-approval. This extension keeps its MCP endpoint profile separate from Bob Shell configuration and requires confirmation for each direct tool call.
+
 `bob acp` is a persistent stdio JSON-RPC server. It supports the full Bob runtime, including modes, MCP, tools, approvals, and session management. A Chrome native messaging host can bridge the browser extension to that local process without exposing the credential to the browser or opening a loopback HTTP port. This adds native-host installation and protocol-adapter work, but is the leading architecture candidate for a local companion.
 
 Any ACP adapter must pass page context as user data, maintain a workspace trust boundary, mediate permissions, isolate sessions by conversation, and bound messages. Bob's API key authenticates the Bob Shell client; it is not itself a documented browser-callable REST endpoint. Bob's broader tool surface means Ask/read-only mode must be verified for the exact installed runtime; the extension's UI alone is not a security boundary.
@@ -43,3 +45,5 @@ Any ACP adapter must pass page context as user data, maintain a workspace trust 
 - [Bob Shell non-interactive sessions](https://bob.ibm.com/docs/shell/getting-started/start-bobshell-non-interactive)
 - [Bob Shell tools and tool-group controls](https://bob.ibm.com/docs/shell/core-concepts/tools)
 - [IBM Bob Shell v2 release notes](https://bob.ibm.com/blog/august-2026-release/)
+- [IBM Bob MCP configuration](https://bob.ibm.com/docs/ide/configuration/mcp/mcp-in-bob)
+- [IBM Bob Shell slash commands](https://bob.ibm.com/docs/shell/features/slash-commands)

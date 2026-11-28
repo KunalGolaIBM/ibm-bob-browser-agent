@@ -4,6 +4,8 @@ import { mkdir, readFile, writeFile, chmod, rename, unlink } from 'node:fs/promi
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
+import { StreamableHttpMcpClient } from './mcp-client.mjs';
+import { buildBobArguments, parseBobAnswer, parseBobVersion } from './bob-cli.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(here, '..');
@@ -20,6 +22,7 @@ const MAX_HISTORY_CHARS = 32_000;
 const REQUEST_TIMEOUT_MS = 150_000;
 const MAX_CONCURRENT_JOBS = 1;
 const JOBS = new Map();
+const MCP_CLIENTS = new Map();
 
 // A small dotenv-compatible parser: no shell expansion, command substitution, or logging.
 async function loadLocalEnv(path) {
@@ -157,17 +160,17 @@ function buildPrompt(question, pages, history) {
   ].join('\n');
 }
 
-function runBob(prompt) {
+function runBob(prompt, version) {
   return new Promise((resolveResult, reject) => {
     const command = process.env.BOB_COMMAND || 'bob';
-    const args = [
-      '--chat-mode', 'ask', '--output-format', 'json',
-      '--max-coins', String(process.env.BOB_MAX_COINS || '0.5'),
-      '--sandbox',
-      // This installed Bob Shell CLI reads a prompt from stdin when supplied
-      // with -p. Keep the prompt itself out of argv and the process list.
-      '--prompt', '',
-    ];
+    let args;
+    try {
+      args = buildBobArguments(version, {
+        maxCost: process.env.BOB_MAX_COST || '0.5',
+        maxTurns: process.env.BOB_MAX_TURNS || '5',
+        legacyMaxCoins: process.env.BOB_MAX_COINS || '0.5',
+      });
+    } catch (error) { return reject(error); }
     const child = spawn(command, args, {
       cwd: workspace,
       env: Object.fromEntries(
@@ -203,30 +206,47 @@ function runBob(prompt) {
     child.on('close', (code) => {
       if (settled) return;
       if (code !== 0) return finish(new Error(`Bob Shell exited with status ${code ?? 'unknown'}. Check authentication, cost limits, and runtime setup.`));
-      try {
-        // Bob CLI 1.0.4 emits `---output--- … ---output---` around the
-        // attempt-completion result, followed by a JSON statistics object.
-        // Newer `bob run` builds emit a single JSON result with last_message.
-        let answer = '';
-        try {
-          const result = JSON.parse(stdout.trim());
-          answer = typeof result.last_message === 'string' ? result.last_message
-            : typeof result.answer === 'string' ? result.answer
-              : typeof result.response === 'string' ? result.response : '';
-          if (!answer && typeof result.output === 'string') answer = result.output;
-        } catch {
-          const match = stdout.match(/---output---\s*([\s\S]*?)\s*---output---/);
-          if (match) answer = match[1].trim();
-        }
-        if (!answer.trim()) return finish(new Error('Bob Shell returned an incomplete response.'));
-        finish(null, { answer: answer.trim().slice(0, 12_000) });
-      } catch {
-        finish(new Error('Bob Shell returned an unreadable response.'));
-      }
+      try { finish(null, { answer: parseBobAnswer(stdout) }); }
+      catch (error) { finish(error); }
     });
     child.stdin.on('error', () => {});
+    // Bob Shell v2 accepts the task text via stdin for `bob run`; v1 reads
+    // stdin after the empty --prompt switch. Do not place page text in argv.
     child.stdin.end(prompt, 'utf8');
   });
+}
+
+let bobCliVersionPromise;
+let detectedBobCliVersion;
+async function detectBobCliVersion() {
+  if (detectedBobCliVersion) return detectedBobCliVersion;
+  if (!bobCliVersionPromise) {
+    bobCliVersionPromise = new Promise((resolveVersion, rejectVersion) => {
+      const command = process.env.BOB_COMMAND || 'bob';
+      const child = spawn(command, ['--version'], {
+        env: Object.fromEntries(['PATH', 'HOME', 'USER', 'LOGNAME', 'TMPDIR', 'LANG', 'LC_ALL'].filter((key) => process.env[key] !== undefined).map((key) => [key, process.env[key]])),
+        stdio: ['ignore', 'pipe', 'ignore'], shell: false, windowsHide: true,
+      });
+      let output = '';
+      const timeout = setTimeout(() => { child.kill('SIGTERM'); rejectVersion(new Error('Bob Shell version check timed out.')); }, 8_000);
+      child.stdout.on('data', (chunk) => { output += chunk.toString('utf8').slice(0, 1_000); });
+      child.on('error', () => { clearTimeout(timeout); rejectVersion(new Error('Bob Shell could not be started. Check BOB_COMMAND and installation.')); });
+      child.on('close', (code) => {
+        clearTimeout(timeout);
+        const version = code === 0 ? parseBobVersion(output) : null;
+        if (version) resolveVersion(version);
+        else rejectVersion(new Error('Could not determine Bob Shell version. Check `bob --version`.'));
+      });
+    });
+    bobCliVersionPromise = bobCliVersionPromise.then((version) => {
+      detectedBobCliVersion = version;
+      return version;
+    }).catch((error) => {
+      bobCliVersionPromise = null;
+      throw error;
+    });
+  }
+  return bobCliVersionPromise;
 }
 
 async function handleChat(message) {
@@ -260,7 +280,8 @@ async function handleChat(message) {
       const conversations = await readConversations();
       const history = Array.isArray(conversations[message.conversationId]) ? conversations[message.conversationId] : [];
       const prompt = buildPrompt(userText, pages, history);
-      const result = await runBob(prompt);
+      const bobVersion = await detectBobCliVersion();
+      const result = await runBob(prompt, bobVersion);
       const nextHistory = [
         ...history,
         { role: 'user', text: userText },
@@ -278,6 +299,44 @@ async function handleChat(message) {
   })();
   JOBS.set(requestId, job);
   try { await job; } finally { JOBS.delete(requestId); }
+}
+
+function validMcpRequestId(message) {
+  return message && typeof message.requestId === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(message.requestId);
+}
+
+async function handleMcpConnect(message) {
+  if (!validMcpRequestId(message)) return;
+  try {
+    if (MCP_CLIENTS.size >= 5) throw new Error('Close an existing MCP test connection before adding another.');
+    const client = new StreamableHttpMcpClient(message.server);
+    const initialized = await client.initialize();
+    const tools = await client.listTools();
+    const connectionId = crypto.randomUUID();
+    MCP_CLIENTS.set(connectionId, client);
+    writeFrame({ type: 'mcp-tools', requestId: message.requestId, connectionId, serverInfo: initialized.serverInfo, protocolVersion: initialized.protocolVersion, tools });
+  } catch (error) {
+    writeFrame({ type: 'error', requestId: message.requestId, error: error instanceof Error ? error.message : 'MCP connection failed.' });
+  }
+}
+
+async function handleMcpCall(message) {
+  if (!validMcpRequestId(message)) return;
+  try {
+    const client = MCP_CLIENTS.get(message.connectionId);
+    if (!client) throw new Error('MCP connection expired. Test the connection again.');
+    if (message.userApproved !== true) throw new Error('This MCP call needs explicit user approval.');
+    const result = await client.callTool(message.toolName, message.arguments, { userApproved: true });
+    writeFrame({ type: 'mcp-result', requestId: message.requestId, result });
+  } catch (error) {
+    writeFrame({ type: 'error', requestId: message.requestId, error: error instanceof Error ? error.message : 'MCP tool call failed.' });
+  }
+}
+
+function handleMcpDisconnect(message) {
+  if (!validMcpRequestId(message)) return;
+  const removed = MCP_CLIENTS.delete(message.connectionId);
+  writeFrame({ type: 'mcp-disconnected', requestId: message.requestId, disconnected: removed });
 }
 
 async function main() {
@@ -298,6 +357,9 @@ async function main() {
       writeFrame({ type: 'status', requestId: message.requestId, state: 'ready' });
       return;
     }
+    if (message?.type === 'mcp-connect') { void handleMcpConnect(message); return; }
+    if (message?.type === 'mcp-call') { void handleMcpCall(message); return; }
+    if (message?.type === 'mcp-disconnect') { handleMcpDisconnect(message); return; }
     void handleChat(message);
   });
 }

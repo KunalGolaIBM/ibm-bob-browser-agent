@@ -17,6 +17,9 @@
 | FR-11 | Capture bounded page structure, media metadata, available loaded caption cues, and optionally scroll to load more content while restoring the user's scroll position. | Implemented; no binary image/video or generated audio transcript capture yet |
 | FR-12 | Optionally follow active-tab changes and completed navigations, adding bounded snapshots to the current chat after the user grants Chrome's optional HTTP/HTTPS page access. | Implemented in code; requires user enablement and live Chrome permission-flow validation |
 | FR-13 | Export conversations and captured page sources to a local backup, and merge a supported backup into the current profile without overwriting existing chats. | Implemented in code; file picker/download flow needs live browser validation |
+| FR-14 | Configure a Streamable HTTP MCP endpoint, discover tools, and run a user-selected tool only after showing its declared purpose and arguments for explicit confirmation. | Implemented in Settings and companion; tested against a synthetic protocol server; Bob Hive live discovery unavailable |
+| FR-15 | Let users choose an authorized Bob Hive project or create one when supported, preview the research pack, and publish only after explicit confirmation. | Planned; dependent on Bob Hive tool discovery and project API contract |
+| FR-16 | If Bob Hive access is missing, offer registration only when the server advertises a documented registration flow; otherwise explain how the user can request access. | Planned; registration flow unknown until the server is reachable |
 
 ## Non-functional requirements
 
@@ -36,6 +39,7 @@ Given a normal website tab is active and the side panel is open, when the user c
 - **Multi-page chat:** one selected conversation follows the user across tabs; up to four captured pages can be attached to a message.
 - **Automatic page following:** off by default. When enabled in Settings, the extension captures HTTP/HTTPS pages after tab switches and completed navigation; snapshots remain local until the page-sharing option is checked for a Bob message.
 - **Backup:** Settings can export conversations and captured page sources, or merge an exported JSON backup. Import never overwrites existing chats; no Bob Shell credentials are included.
+- **MCP tools:** A user may connect an HTTP MCP server with custom headers, view the server's tools and input schemas, and review arguments before an individual call. Credentials are not stored in browser storage. MCP tool results are remote, untrusted data.
 - **Site session:** one conversation is mapped to each HTTP(S) origin. Opening Bob on a previously selected tab restores that origin's chat; with automatic following enabled, a newly visited origin also opens its own site chat and captures the page. Without that option, the toolbar action remains the explicit page-selection gesture.
 - Changing modes does not delete the other mode's conversations. Site origin mappings and conversation history are local; captured page snapshots are browser-session scoped and are sent only when selected in the composer.
 
@@ -47,3 +51,4 @@ Given a normal website tab is active and the side panel is open, when the user c
 - **PR-04:** No analytics or telemetry in MVP.
 - **PR-05:** Never store the Bob API key in extension code, browser storage, messages, or command-line arguments.
 - **PR-06:** Do not send page text to Bob Hive or remote memory by default.
+- **PR-07:** Do not call an MCP tool until the user chooses it and confirms the exact argument payload; never pass page context to a tool implicitly.

@@ -19,7 +19,7 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T13 | Streaming Ask, Stop and long-context handling | P1 | T08,T12 | Not started | Streaming Bob output, cancel, context bounds/compaction and reconnect tested |
 | T14 | Site-session and multi-page conversation modes; export/import | P1 | T09,T10 | Partial | User can choose both modes; local JSON export/import includes chats and captured page sources, imports merge without overwriting, and companion credentials are excluded; live browser file-flow validation remains |
 | T15 | Local user memory and memory location adapter | P1 | T09,T10 | Not started | User chooses local folder/native companion; inspect, export, delete, retention, encryption and migration behavior specified |
-| T16 | Bob Hive MCP integration | P1 | T05,T07,T15 | Not started | Explicit opt-in read/publish, minimum scopes, preview/consent, audit and deletion semantics |
+| T16 | Bob Hive MCP integration | P1 | T05,T07,T15 | Partial | Generic Streamable HTTP connection, tool discovery, and manually reviewed calls are implemented; actual server discovery, project selection, read/publish semantics, and registration need a reachable server plus credential/tool contract |
 | T17 | Provider abstraction for future user-configured models | P1 | T08,T10,T13 | Not started | Adapter contract separated from agent; Bob adapter remains default and current test provider; Ollama is only a future test lane |
 | T18 | Ask/Act/Dev modes and model/tool capability tiers | P2 | T07,T10,T12,T13 | Not started | Read-only Ask; Act and Dev expose only gated tools with capability fit and clear per-tab mode state |
 | T19 | Planner, user review, progress ledger and completion checks | P2 | T18 | Not started | Action plan review and verified completion; no tools run before required approval |
@@ -29,7 +29,7 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T23 | Settings: budgets, permissions, memory, skills, integrations, advanced | P2 | T10,T15,T18-T22 | Not started | Each shipped feature has appropriate visible configuration, permissions explanation, reset and persistence tests |
 | T24 | Vision, screenshots, PDF/media and transcription | P2 | T12,T17,T18,T20 | Partial | Metadata and already-loaded captions are captured; verify Bob Shell local file/image path before implementing binary capture, video frames or generated transcripts |
 | T25 | Diagnostics, trace viewer, logs and feedback | P2 | T08,T13,T19 | Not started | Opt-in traces, local retention/deletion, secret/page-data redaction and support export preview |
-| T26 | Optional MCP/WebMCP and companion integrations | P3 | T07,T16,T18,T20,T23 | Not started | Tool discovery, source trust, scope-by-scope enablement, execution confirmation and audit trail |
+| T26 | Optional MCP/WebMCP and companion integrations | P3 | T07,T16,T18,T20,T23 | Partial | Streamable HTTP MCP discovery and explicit one-call approval exist in Settings; stdio, OAuth, WebMCP, persistent per-tool policies, and audited history remain |
 | T27 | Optional integrations: media, CAPTCHA, cloud bridge, tab recording, new-tab page | P3 | T20,T23,T24,T25 | Not started | Independent security-reviewed epics; default off and permissions justified per feature |
 | T28 | Firefox/Edge and platform packaging | P3 | T03,T06,T11,T18 | Not started | Browser-specific API adapter, native host per OS and automated browser compatibility matrix |
 | T29 | Git/GitHub source control | P0 | — | Complete | Small signed commits created with `git ibmoss`; remote push verified |
@@ -37,8 +37,11 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T31 | Origin-based site chat sessions | P1 | T09,T10,T30 | Implemented | Settings mode maps HTTP(S) origins to local conversations; automatic following can capture new origins after optional page access is granted |
 | T32 | Structured page and media metadata capture | P1 | T12,T24 | Partial | Bounded lazy-load scroll can restore position; send headings, links, table samples, image/video/audio metadata and available video captions only with per-message consent; no binaries/transcription |
 | T33 | Optional automatic page following | P1 | T10,T30,T32 | Implemented; live permission flow pending | Settings requests optional `tabs` and HTTP/HTTPS host access only after an explicit user toggle; active-tab changes and completed navigations add bounded local snapshots; message sharing remains separately unchecked |
-| T34 | Bob Shell 2.x companion adapter and read-only tool restrictions | P0 | T02,T07,T08 | Not started | Detect or configure the installed Bob CLI version; support the documented 2.0.9+ `bob run` schema and disable edit/execute/MCP/subagents for browser Q&A; keep a tested migration path from the installed 1.0.4 CLI |
+| T34 | Bob Shell 2.x companion adapter and read-only tool restrictions | P0 | T02,T07,T08 | Partial | Runtime version detection and v1/v2 argument builders are implemented; v2 disables all documented tool groups, but a live v2 round-trip and trust behavior still need verification |
 | T35 | Verified Bob Shell image input | P1 | T24,T34 | Blocked on runtime evidence | Verify image-file input on Bob Shell 2.x before passing page screenshots or downloaded image bytes to the companion; never infer binary support from generic `@file` syntax |
+| T36 | Bob Hive project selection and shared research publishing | P1 | T15,T16,T24 | Blocked on server contract | List accessible projects, create a project only when the server advertises that capability, preview selected source pack, confirm exact publish payload, and record a receipt |
+| T37 | Bob Hive registration and membership onboarding | P2 | T16,T36 | Blocked on server contract | Use only advertised/documented registration; show access-request instructions when the server has no registration flow |
+| T38 | Settings parity: appearance, motion, sound, privacy and budgets | P1 | T10,T23 | Not started | Searchable settings sections with saved preferences; reduced-motion support and sound opt-in; every permission and storage setting has an explanation |
 
 ## Dependency graph
 
@@ -82,6 +85,8 @@ graph TD
  T25 --> T27
  T10 --> T33 --> T32
  T07 --> T34 --> T35
+ T16 --> T36 --> T37
+ T10 --> T38
  T06 --> T28
  T11 --> T28
  T03 --> T30

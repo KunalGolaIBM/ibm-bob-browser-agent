@@ -13,6 +13,8 @@ Chrome active tab --toolbar gesture--> MV3 extension
                                   +-- .env key stays in companion process
                                   +-- local conversation history
                                   +-- empty dedicated working directory
+                                  +-- optional Streamable HTTP MCP client
+                                      (transient headers; explicit per-call user confirmation)
 ```
 
 ## Component responsibilities
@@ -24,6 +26,7 @@ Chrome active tab --toolbar gesture--> MV3 extension
 - **Bridge client:** sends `{type, requestId, conversationId, text, page?}` and receives status, answer, and error envelopes over Chrome Native Messaging. Chrome framing is a 4-byte little-endian message length followed by JSON.
 - **Native companion:** loads Bob Shell credentials, validates/bounds messages, invokes the installed Bob CLI, stores conversation history locally, and returns bounded output. It does not expose browser-control tools.
 - **Future Bob Hive integration:** separate, consented context publishing/retrieval design after local Q&A is stable.
+- **MCP settings:** hold endpoint name and URL in browser storage; credentials remain in the settings page/native message process memory for the connection. Tool discovery is read-only. Calls require a separate confirmation showing the tool, description, and argument JSON.
 
 ## Current Bob runtime contract
 

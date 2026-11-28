@@ -1,7 +1,7 @@
 # Project status
 
 **Updated:** 2026-11-28  
-**Phase:** Bob Shell vertical slice verified in Chrome; optional automatic active-page following implemented in code
+**Phase:** Bob Shell vertical slice; optional automatic page following, local backups, and initial Streamable HTTP MCP tooling implemented
 
 ## Completed
 
@@ -26,6 +26,10 @@
 - Added optional automatic page following: the Settings toggle requests Chrome's optional `tabs` and HTTP/HTTPS site permissions in response to the user's click; when enabled, active-tab switches and completed navigations add bounded local snapshots to the active chat. Per-message sharing consent remains separate and unchecked. Live Chrome permission-prompt and real-tab-switch validation is still pending.
 - Added local JSON backup export/import for conversations and captured page sources. Imports merge new chat IDs and preserve existing chats; the backup format does not include Bob Shell credentials. Live browser download/file-picker validation is pending.
 - Refreshed the Bob Shell integration research against IBM's current docs: the installed 1.0.4 CLI is on a support-ending path; IBM's current guidance requires 2.0.9+, and the v2 `bob run` tool-group flags allow a tighter read-only boundary. The docs do not specify a non-interactive image attachment format, so image forwarding remains blocked on a live CLI spike.
+- Added version-aware Bob CLI argument builders: current v2 `bob run` uses Ask mode, cost/turn caps and disables the documented tool groups; v1.0.4 remains supported by its legacy invocation. The v2 command path has synthetic argument/output tests but has not been run against a v2 installation.
+- Re-ran a harmless live request through the updated native companion and installed IBM Bob Shell 1.0.4; Bob returned the expected `READY` response. No page content was included.
+- Added a generic Streamable HTTP MCP settings connector with discovery and per-call confirmation. Credentials stay transient; only server name and URL persist. Protocol tests use a synthetic server. The provided Bob Hive hostname returned DNS `ENOTFOUND`, so its actual tool list, authentication, member registration, and project operations remain unknown.
+- Refreshed the top-level README into an open-source project guide with installation, setup, usage, test, security, and roadmap sections.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
@@ -33,6 +37,7 @@
 - The installed CLI does not expose the execute/MCP-disable flags shown in the separate `bob run` interface, so its tool isolation must be reviewed before sharing sensitive page text.
 - Bob Shell 1.x support ends 2027-01-06; migrate the companion to a verified 2.0.9+ adapter before relying on this integration long term.
 - Binary image/video capture and audio transcription are not implemented. IBM Bob Shell's local CLI image/file attachment path still needs a direct integration test before implementing binary media forwarding.
+- Bob Hive live integration is not verified; the current environment cannot resolve the server address and no member/key values were supplied. Project selection, create/register, research publishing, and deletion remain unimplemented.
 - Bob Hive, remote VM memory, browser actions, and Firefox are not implemented.
 - Project is licensed MIT; the adapted Page Assist helper retains its separate MIT notice in `THIRD_PARTY_NOTICES.md`. Cebian code is not included.
 - Chrome Native Messaging setup requires the unpacked extension ID, running the registration script, and restarting Chrome.

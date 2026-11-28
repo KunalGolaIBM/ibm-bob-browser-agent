@@ -6,13 +6,15 @@ Page contents, conversation history, bridge credentials, local Bob session, Bob 
 
 ## Trust boundaries
 
-Untrusted web page -> extension capture; extension -> local companion via Native Messaging; companion -> Bob Shell service; future companion -> Bob Hive MCP.
+Untrusted web page -> extension capture; extension -> local companion via Native Messaging; companion -> Bob Shell service and optional user-configured MCP endpoint.
 
 ## Main threats and controls
 
 - **Indirect prompt injection in page text:** label page content as untrusted data, isolate it from system/developer policy, never grant actions based on it; MVP has no action tools.
 - **Unauthorized companion use:** Native Messaging host manifest allowlists the installed extension ID; validate the extension ID and host registration during setup.
 - **Sensitive page leakage:** explicit capture by default; optional automatic capture requires an in-settings Chrome permission grant for HTTP/HTTPS pages, displays a permission explanation, stores snapshots locally, and still requires per-message consent before sending to Bob. Origin preview, bounded extraction, local endpoint default, no telemetry.
+- **Unintended remote MCP action or data publication:** do not connect from page content; display tool metadata and exact arguments, require a separate confirmation for every invocation, and never attach page snapshots automatically. Treat tool results as untrusted.
+- **MCP credential exposure:** custom HTTP headers exist only in the Settings page and companion process memory; do not write them to `chrome.storage`, logs, process arguments, or exported chat backups.
 - **Credential theft:** no API keys in extension JS/storage; companion owns secrets; redact logs.
 - **Stored XSS in chat rendering:** render messages as text; sanitize any Markdown with a vetted renderer before later enabling it.
 - **Oversized/malicious content:** capture/request quotas, timeout, truncation notice, response validation.

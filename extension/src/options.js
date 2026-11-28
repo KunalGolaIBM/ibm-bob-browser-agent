@@ -6,7 +6,160 @@ const radios = [...document.querySelectorAll('input[name="conversation-mode"]')]
 const autoFollow = document.querySelector('#auto-follow-pages');
 const autoFollowAccess = document.querySelector('#auto-follow-access');
 const backupStatus = document.querySelector('#backup-status');
+const mcpStatus = document.querySelector('#mcp-status');
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
+let mcpPort = null;
+let mcpConnectionId = '';
+let mcpTools = [];
+let selectedMcpTool = null;
+let pendingMcpArguments = null;
+const mcpPending = new Map();
+
+function getMcpPort() {
+  if (mcpPort) return mcpPort;
+  const port = chrome.runtime.connectNative('com.ibm.bob_browser_agent');
+  mcpPort = port;
+  port.onMessage.addListener((message) => {
+    const pending = mcpPending.get(message?.requestId);
+    if (!pending) return;
+    if (message.type === 'mcp-tools' || message.type === 'mcp-result' || message.type === 'mcp-disconnected') {
+      clearTimeout(pending.timeout);
+      mcpPending.delete(message.requestId);
+      pending.resolve(message);
+    } else if (message.type === 'error') {
+      clearTimeout(pending.timeout);
+      mcpPending.delete(message.requestId);
+      pending.reject(new Error(message.error || 'MCP operation failed.'));
+    }
+  });
+  port.onDisconnect.addListener(() => {
+    const message = chrome.runtime.lastError?.message || 'The local companion disconnected.';
+    mcpPort = null;
+    for (const [id, pending] of mcpPending) {
+      clearTimeout(pending.timeout);
+      mcpPending.delete(id);
+      pending.reject(new Error(message));
+    }
+  });
+  return port;
+}
+
+function sendMcp(message) {
+  return new Promise((resolve, reject) => {
+    const requestId = crypto.randomUUID();
+    const timeout = setTimeout(() => {
+      mcpPending.delete(requestId);
+      reject(new Error('MCP request timed out.'));
+    }, 60_000);
+    mcpPending.set(requestId, { resolve, reject, timeout });
+    try { getMcpPort().postMessage({ ...message, requestId }); }
+    catch (error) { clearTimeout(timeout); mcpPending.delete(requestId); reject(error); }
+  });
+}
+
+function showMcpTools(message) {
+  mcpConnectionId = message.connectionId;
+  mcpTools = message.tools || [];
+  document.querySelector('#mcp-tools-section').hidden = false;
+  document.querySelector('#mcp-server-title').textContent = `${message.serverInfo?.name || 'MCP server'} tools (${mcpTools.length})`;
+  const list = document.querySelector('#mcp-tool-list');
+  list.replaceChildren();
+  for (const tool of mcpTools) {
+    const card = document.createElement('article');
+    card.className = 'mcp-tool-card';
+    const title = document.createElement('strong');
+    title.textContent = tool.name;
+    const description = document.createElement('p');
+    description.textContent = tool.description || 'No description provided by this MCP server.';
+    const schema = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Input schema';
+    const schemaText = document.createElement('pre');
+    schemaText.textContent = JSON.stringify(tool.inputSchema, null, 2);
+    schema.append(summary, schemaText);
+    const select = document.createElement('button');
+    select.className = 'secondary-button';
+    select.type = 'button';
+    select.textContent = 'Prepare tool call';
+    select.addEventListener('click', () => {
+      selectedMcpTool = tool;
+      document.querySelector('#mcp-selected-tool').textContent = `Run ${tool.name}`;
+      document.querySelector('#mcp-selected-description').textContent = tool.description || '';
+      document.querySelector('#mcp-arguments').value = '{}';
+      document.querySelector('#mcp-result').hidden = true;
+      document.querySelector('#mcp-call-panel').hidden = false;
+    });
+    card.append(title, description, schema, select);
+    list.append(card);
+  }
+}
+
+document.querySelector('#mcp-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const name = document.querySelector('#mcp-name').value.trim() || 'MCP server';
+  const url = document.querySelector('#mcp-url').value.trim();
+  const member = document.querySelector('#bobhive-member').value.trim();
+  const key = document.querySelector('#bobhive-key').value;
+  const headersText = document.querySelector('#mcp-headers').value.trim();
+  const button = document.querySelector('#mcp-connect');
+  if (Boolean(member) !== Boolean(key)) {
+    mcpStatus.textContent = 'Enter both the Bob Hive member and key, or leave both blank.';
+    return;
+  }
+  button.disabled = true;
+  mcpStatus.textContent = 'Connecting to the MCP server and discovering tools…';
+  try {
+    const headers = headersText ? JSON.parse(headersText) : {};
+    if (!headers || typeof headers !== 'object' || Array.isArray(headers)) throw new Error('Additional headers must be a JSON object.');
+    if (member) headers['x-bobhive-member'] = member;
+    if (key) headers['x-bobhive-key'] = key;
+    if (mcpConnectionId) await sendMcp({ type: 'mcp-disconnect', connectionId: mcpConnectionId }).catch(() => {});
+    const response = await sendMcp({ type: 'mcp-connect', server: { name, type: 'streamable-http', url, headers } });
+    document.querySelector('#bobhive-key').value = '';
+    document.querySelector('#bobhive-member').value = '';
+    document.querySelector('#mcp-headers').value = '';
+    await chrome.storage.local.set({ mcpServerProfile: { name, type: 'streamable-http', url } });
+    showMcpTools(response);
+    mcpStatus.textContent = `Connected to ${response.serverInfo?.name || name}. Credentials were not saved.`;
+  } catch (error) {
+    mcpStatus.textContent = `MCP connection failed: ${error.message}`;
+  } finally { button.disabled = false; }
+});
+
+document.querySelector('#mcp-run-tool').addEventListener('click', () => {
+  if (!selectedMcpTool || !mcpConnectionId) return;
+  try { pendingMcpArguments = JSON.parse(document.querySelector('#mcp-arguments').value || '{}'); }
+  catch { mcpStatus.textContent = 'Tool arguments must be valid JSON.'; return; }
+  if (!pendingMcpArguments || typeof pendingMcpArguments !== 'object' || Array.isArray(pendingMcpArguments)) {
+    mcpStatus.textContent = 'Tool arguments must be a JSON object.';
+    return;
+  }
+  document.querySelector('#mcp-approval-description').textContent = `${selectedMcpTool.name}: ${selectedMcpTool.description || 'The server did not describe this tool.'} The server may read or change remote data.`;
+  document.querySelector('#mcp-approval-arguments').textContent = JSON.stringify(pendingMcpArguments, null, 2);
+  document.querySelector('#mcp-approval-dialog').showModal();
+});
+
+document.querySelector('#mcp-cancel-call').addEventListener('click', () => {
+  pendingMcpArguments = null;
+  document.querySelector('#mcp-approval-dialog').close();
+});
+
+document.querySelector('#mcp-approve-call').addEventListener('click', async () => {
+  if (!selectedMcpTool || !mcpConnectionId || !pendingMcpArguments) return;
+  const button = document.querySelector('#mcp-run-tool');
+  button.disabled = true;
+  document.querySelector('#mcp-approval-dialog').close();
+  mcpStatus.textContent = `Running ${selectedMcpTool.name}…`;
+  try {
+    const response = await sendMcp({ type: 'mcp-call', connectionId: mcpConnectionId, toolName: selectedMcpTool.name, arguments: pendingMcpArguments, userApproved: true });
+    const result = document.querySelector('#mcp-result');
+    result.textContent = JSON.stringify(response.result, null, 2);
+    result.hidden = false;
+    mcpStatus.textContent = response.result?.isError ? 'The MCP tool returned an error result.' : 'MCP tool completed.';
+  } catch (error) {
+    mcpStatus.textContent = `MCP tool failed: ${error.message}`;
+  } finally { pendingMcpArguments = null; button.disabled = false; }
+});
 
 async function refreshAutoFollow() {
   const stored = await chrome.storage.local.get('autoFollowPages');
@@ -24,9 +177,13 @@ async function refreshAutoFollow() {
 }
 
 async function loadSettings() {
-  const stored = await chrome.storage.local.get('conversationMode');
+  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile']);
   const mode = normalizeConversationMode(stored.conversationMode);
   for (const radio of radios) radio.checked = radio.value === mode;
+  if (stored.mcpServerProfile) {
+    document.querySelector('#mcp-name').value = stored.mcpServerProfile.name || '';
+    document.querySelector('#mcp-url').value = stored.mcpServerProfile.url || '';
+  }
   await refreshAutoFollow();
 }
 
