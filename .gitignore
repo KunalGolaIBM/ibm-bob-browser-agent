@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+.DS_Store?
+*.log
+coverage/
+dist/
+build/
+reference-repos/
+companion/data/
+companion/.native-host-launcher.sh

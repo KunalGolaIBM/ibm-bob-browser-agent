@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>IBM Bob Browser Agent</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-lockup">
+      <div class="brand-mark" aria-hidden="true">B</div>
+      <div><strong>IBM Bob</strong><span>Browser companion</span></div>
+    </div>
+    <button id="connection-toggle" class="connection-pill" aria-expanded="false" aria-controls="connection-info">
+      <span class="status-dot" aria-hidden="true"></span><span id="connection-label">Local companion</span>
+    </button>
+  </header>
+
+  <section id="connection-info" class="connection-info" hidden>
+    <strong>Runs on this device</strong>
+    <p>Messages go to the installed Bob Shell companion. Your API key stays on the companion and is never sent to this extension.</p>
+    <p class="muted">The connection is opened only when you send a message.</p>
+  </section>
+
+  <main>
+    <div class="conversation-toolbar">
+      <label for="conversation-list">Chat</label>
+      <select id="conversation-list" aria-label="Saved conversations"></select>
+      <button id="new-chat" class="icon-button" title="New chat" aria-label="New chat">＋</button>
+    </div>
+
+    <section class="context-card" aria-labelledby="context-heading">
+      <div class="context-icon" aria-hidden="true">↗</div>
+      <div class="context-details">
+        <strong id="context-heading">Current page</strong>
+        <span id="page-title">No page captured</span>
+        <span id="page-origin" class="muted"></span>
+      </div>
+      <button id="capture" class="secondary-button">Capture</button>
+      <button id="remove-context" class="icon-button remove-context" aria-label="Remove captured page" title="Remove captured page" hidden>×</button>
+    </section>
+    <p id="status" class="status-line" role="status" aria-live="polite">Capture a page or ask Bob a question.</p>
+
+    <section id="messages" aria-live="polite" aria-label="Conversation"></section>
+    <div id="empty-state" class="empty-state">
+      <div class="empty-spark" aria-hidden="true">✳</div>
+      <strong>What would you like to know?</strong>
+      <p>Ask a question, or capture the current tab to include its text.</p>
+    </div>
+  </main>
+
+  <form id="composer" class="composer">
+    <div id="context-sharing" class="context-sharing" hidden>
+      <label><input id="include-page" type="checkbox"><span>Include captured page text in this message</span></label>
+      <span id="sharing-origin" class="sharing-origin"></span>
+    </div>
+    <label class="sr-only" for="question">Message IBM Bob</label>
+    <textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea>
+    <div class="composer-bottom">
+      <span class="privacy-note"><span aria-hidden="true">●</span> Read-only · you choose what to share</span>
+      <button id="send" type="submit"><span>Send</span><span aria-hidden="true">↑</span></button>
+    </div>
+  </form>
+  <footer class="app-footer">
+    <span>Page content is untrusted input</span>
+    <button id="clear-history" class="text-button">Delete all chats</button>
+  </footer>
+  <script src="src/sidepanel.js" type="module"></script>
+</body>
+</html>

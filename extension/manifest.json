@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "IBM Bob Browser Agent (Preview)",
+  "version": "0.1.0",
+  "description": "Ask IBM Bob about the page you choose through a local Bob Shell companion.",
+  "minimum_chrome_version": "114",
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "scripting",
+    "storage",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "src/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open IBM Bob Browser Agent"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}
