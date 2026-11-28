@@ -17,6 +17,7 @@ const MAX_OUTPUT_BYTES = 512 * 1024;
 const MAX_HISTORY_TURNS = 8;
 const MAX_HISTORY_CHARS = 32_000;
 const REQUEST_TIMEOUT_MS = 150_000;
+const MAX_CONCURRENT_JOBS = 1;
 const JOBS = new Map();
 
 // A small dotenv-compatible parser: no shell expansion, command substitution, or logging.
@@ -222,6 +223,10 @@ async function handleChat(message) {
   }
   if (JOBS.has(requestId)) {
     writeFrame({ type: 'error', requestId, error: 'A request with this ID is already running.' });
+    return;
+  }
+  if (JOBS.size >= MAX_CONCURRENT_JOBS) {
+    writeFrame({ type: 'error', requestId, error: 'Another Bob Shell request is already running. Try again when it finishes.' });
     return;
   }
   const userText = message.text.trim().slice(0, MAX_QUESTION_CHARS);

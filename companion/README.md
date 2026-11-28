@@ -1,6 +1,6 @@
 # Bob Shell native companion
 
-This macOS prototype implements Chrome Native Messaging (`com.ibm.bob_browser_agent`) and invokes Bob Shell locally. It does not expose an HTTP port. It uses only Node built-ins.
+This macOS prototype implements Chrome Native Messaging (`com.ibm.bob_browser_agent`) and invokes Bob Shell locally. It does not expose an HTTP port. It uses only Node built-ins and accepts one active Bob request at a time.
 
 ## Requirements
 
