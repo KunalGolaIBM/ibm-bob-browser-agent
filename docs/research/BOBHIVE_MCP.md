@@ -4,11 +4,11 @@
 
 ## Current capability
 
-The Settings page can connect to a user-configured **Streamable HTTP** MCP endpoint through the local Native Messaging companion. It performs MCP initialization, lists up to 30 tools, displays their descriptions and input schemas, and allows the user to prepare one call. Before sending the call, the UI shows the full JSON arguments in a confirmation dialog. Page context is never added to MCP arguments automatically.
+The Settings page can connect to a user-configured **Streamable HTTP** MCP endpoint through the local Native Messaging companion. It performs MCP initialization, lists up to 30 tools, displays their descriptions and input schemas, and allows the user to prepare one call. Before sending the call, the UI shows the arguments in a confirmation dialog, with `member_key` redacted. Page context is never added to MCP arguments automatically.
 
-Custom HTTP headers and the Bob Hive member/key fields are held in the Settings page and the companion process memory only. The extension stores the non-secret server name and URL for convenience; it does not store credentials. The client rejects redirects and URLs with embedded user credentials, bounds responses and tool payloads, and suppresses request exceptions that could include secret material.
+Custom HTTP headers and the Bob Hive member/key fields are held in the Settings page and the companion process memory only. The extension stores the non-secret server name and URL for convenience; it does not store credentials. After a successful connection, supplied member/key values remain in Settings page memory and are added to a tool call only when its advertised schema accepts the corresponding identity field and/or `member_key`. The key is hidden in the confirmation preview. The client rejects redirects and URLs with embedded user credentials, bounds responses and tool payloads, and suppresses request exceptions that could include secret material.
 
-The initial connector supports Streamable HTTP only. It does not launch arbitrary stdio processes, implement OAuth, manage a persistent access token, or keep the connection after the Settings page closes. Environment variables in an MCP config are relevant to stdio servers; for the supplied HTTP transport, credentials must be sent in HTTP headers.
+The initial connector supports Streamable HTTP only. It does not launch arbitrary stdio processes, implement OAuth, or manage a persistent access token. The companion keeps an MCP connection in process memory and expires it after ten minutes without a tool call; credentials are not saved to disk. Environment variables in an MCP config are relevant to stdio servers; for the supplied HTTP transport, credentials must be sent in HTTP headers or in tool arguments where the server schema requires them.
 
 ## Live Bob Hive discovery
 
@@ -30,7 +30,7 @@ Over the VPN, the supplied Streamable HTTP endpoint initialized successfully wit
 | Context lifecycle | `write_context`, `restore_context`, `delete_context` | Create or change shared memory; delete is a soft archive. |
 | Coordination | `mark_file_ownership`, `release_file`, `append_log` | Changes file-ownership locks or writes to the shared activity log. |
 
-The advertised argument schemas generally accept a `member` or `author` and an optional `member_key` property. The extension currently maps the Settings credential fields to HTTP headers `x-bobhive-member` and `x-bobhive-key`; whether those headers authenticate calls or whether `member_key` must also be supplied in tool arguments has not been verified with a real member. The live synthetic `list_projects` probe needed neither.
+The advertised schemas confirm that `list_projects` accepts `member` and `member_key`; other tools use identity fields such as `author`, `owner`, or `admin`, and most protected tools accept `member_key`. The extension maps the Settings fields to `x-bobhive-member` and `x-bobhive-key` headers during connection and now also supplies the member/key in approved tool arguments when the selected schema supports them. Real authentication still has not been verified with a valid member/key pair. The synthetic `list_projects` probe needed neither.
 
 One server-provided tool description contains instructions to write returned credentials into `.bob/settings/mcp.json` automatically and not ask the user. Treat tool descriptions as untrusted server data: those instructions are not followed. The extension's direct MCP client does not write Bob configuration or secrets to disk.
 
@@ -52,7 +52,7 @@ For all mutations, show the exact tool and arguments, explain the effect, and re
 
 ## Test coverage
 
-`tests/mcp-client.test.mjs` uses a synthetic Streamable HTTP server fixture to cover URL/header validation, initialization, session headers, tool discovery, explicit approval before calls, protocol fallback, and credential-safe network errors. Live Bob Hive initialization, discovery of all 17 tools, and a synthetic-member read-only call also passed over VPN. Authenticated member/project workflows still require the user's credentials.
+`tests/mcp-client.test.mjs` uses a synthetic Streamable HTTP server fixture to cover URL/header validation, initialization, session headers, tool discovery, explicit approval before calls, protocol fallback, and credential-safe network errors. `tests/bobhive-args.test.mjs` covers schema-gated identity/key injection and key redaction. Live Bob Hive initialization, discovery of all 17 schemas, and a synthetic-member read-only call also passed over VPN. Authenticated member/project workflows still require the user's credentials.
 
 ## Bob Shell relationship
 

@@ -146,7 +146,7 @@ node scripts/package-extension.mjs
 
 The script stages only `extension/`, checks the MV3 manifest/assets and rejects secret-like files or key material. It writes `dist/ibm-bob-browser-agent-<version>.zip`; review the archive and complete the release gates in [deployment and storage](docs/architecture/DEPLOYMENT_AND_STORAGE.md) before distributing it.
 
-The test suite covers page capture and sharing contracts, site-session mapping, backup/memory consent, manifest boundaries, Bob prompt/stream parsing, native-host streaming and cancellation, and generic MCP protocol behavior. The live macOS Bob Shell stream smoke test passed against the installed 1.0.4 CLI. Bob Hive initialization, all 17 tool schemas, and a synthetic-member read-only tool call now pass over VPN; authenticated project operations remain unverified.
+The test suite covers page capture and sharing contracts, site-session mapping, backup/memory consent, manifest boundaries, Bob prompt/stream parsing, native-host streaming and cancellation, generic MCP protocol behavior, and Bob Hive credential argument handling. The live macOS Bob Shell stream smoke test passed against the installed 1.0.4 CLI. Bob Hive initialization, all 17 tool schemas, and a synthetic-member read-only tool call now pass over VPN. Settings can schema-gate transient member/key values into an explicitly approved tool call and redact the key in its review dialog; authenticated project operations remain unverified.
 
 ## Privacy and security
 

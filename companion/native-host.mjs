@@ -28,6 +28,7 @@ const JOBS = new Map();
 const BOB_PROCESSES = new Map();
 const CANCELLED_REQUESTS = new Set();
 const MCP_CLIENTS = new Map();
+const MCP_CLIENT_IDLE_TTL_MS = 10 * 60 * 1000;
 
 // A small dotenv-compatible parser: no shell expansion, command substitution, or logging.
 async function loadLocalEnv(path) {
@@ -338,20 +339,30 @@ async function handleMcpConnect(message) {
     const initialized = await client.initialize();
     const tools = await client.listTools();
     const connectionId = crypto.randomUUID();
-    MCP_CLIENTS.set(connectionId, client);
+    retainMcpClient(connectionId, client);
     writeFrame({ type: 'mcp-tools', requestId: message.requestId, connectionId, serverInfo: initialized.serverInfo, protocolVersion: initialized.protocolVersion, tools });
   } catch (error) {
     writeFrame({ type: 'error', requestId: message.requestId, error: error instanceof Error ? error.message : 'MCP connection failed.' });
   }
 }
 
+function retainMcpClient(connectionId, client) {
+  const previous = MCP_CLIENTS.get(connectionId);
+  if (previous) clearTimeout(previous.expiryTimer);
+  const entry = { client, expiryTimer: null };
+  entry.expiryTimer = setTimeout(() => MCP_CLIENTS.delete(connectionId), MCP_CLIENT_IDLE_TTL_MS);
+  entry.expiryTimer.unref?.();
+  MCP_CLIENTS.set(connectionId, entry);
+}
+
 async function handleMcpCall(message) {
   if (!validMcpRequestId(message)) return;
   try {
-    const client = MCP_CLIENTS.get(message.connectionId);
-    if (!client) throw new Error('MCP connection expired. Test the connection again.');
+    const entry = MCP_CLIENTS.get(message.connectionId);
+    if (!entry) throw new Error('MCP connection expired. Test the connection again.');
     if (message.userApproved !== true) throw new Error('This MCP call needs explicit user approval.');
-    const result = await client.callTool(message.toolName, message.arguments, { userApproved: true });
+    retainMcpClient(message.connectionId, entry.client);
+    const result = await entry.client.callTool(message.toolName, message.arguments, { userApproved: true });
     writeFrame({ type: 'mcp-result', requestId: message.requestId, result });
   } catch (error) {
     writeFrame({ type: 'error', requestId: message.requestId, error: error instanceof Error ? error.message : 'MCP tool call failed.' });
@@ -360,6 +371,8 @@ async function handleMcpCall(message) {
 
 function handleMcpDisconnect(message) {
   if (!validMcpRequestId(message)) return;
+  const entry = MCP_CLIENTS.get(message.connectionId);
+  if (entry) clearTimeout(entry.expiryTimer);
   const removed = MCP_CLIENTS.delete(message.connectionId);
   writeFrame({ type: 'mcp-disconnected', requestId: message.requestId, disconnected: removed });
 }

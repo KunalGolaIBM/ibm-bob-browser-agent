@@ -1,4 +1,5 @@
 import { normalizeConversationMode } from './conversation-context.js';
+import { prepareMcpToolArguments, redactMcpToolArguments } from './bobhive-args.js';
 import { createBackup, mergeBackup, parseBackup } from './data-portability.js';
 import { applyPreferences, normalizePreferences } from './preferences.js';
 
@@ -14,6 +15,7 @@ let mcpConnectionId = '';
 let mcpTools = [];
 let selectedMcpTool = null;
 let pendingMcpArguments = null;
+let mcpCredentials = { member: '', key: '' };
 const mcpPending = new Map();
 
 function getMcpPort() {
@@ -107,6 +109,7 @@ document.querySelector('#mcp-form').addEventListener('submit', async (event) => 
     mcpStatus.textContent = 'Enter both the Bob Hive member and key, or leave both blank.';
     return;
   }
+  mcpCredentials = { member: '', key: '' };
   button.disabled = true;
   mcpStatus.textContent = 'Connecting to the MCP server and discovering tools…';
   try {
@@ -116,6 +119,7 @@ document.querySelector('#mcp-form').addEventListener('submit', async (event) => 
     if (key) headers['x-bobhive-key'] = key;
     if (mcpConnectionId) await sendMcp({ type: 'mcp-disconnect', connectionId: mcpConnectionId }).catch(() => {});
     const response = await sendMcp({ type: 'mcp-connect', server: { name, type: 'streamable-http', url, headers } });
+    mcpCredentials = { member, key };
     document.querySelector('#bobhive-key').value = '';
     document.querySelector('#bobhive-member').value = '';
     document.querySelector('#mcp-headers').value = '';
@@ -129,14 +133,21 @@ document.querySelector('#mcp-form').addEventListener('submit', async (event) => 
 
 document.querySelector('#mcp-run-tool').addEventListener('click', () => {
   if (!selectedMcpTool || !mcpConnectionId) return;
-  try { pendingMcpArguments = JSON.parse(document.querySelector('#mcp-arguments').value || '{}'); }
-  catch { mcpStatus.textContent = 'Tool arguments must be valid JSON.'; return; }
-  if (!pendingMcpArguments || typeof pendingMcpArguments !== 'object' || Array.isArray(pendingMcpArguments)) {
-    mcpStatus.textContent = 'Tool arguments must be a JSON object.';
-    return;
+  try {
+    const input = JSON.parse(document.querySelector('#mcp-arguments').value || '{}');
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      mcpStatus.textContent = 'Tool arguments must be a JSON object.';
+      return;
+    }
+    pendingMcpArguments = prepareMcpToolArguments(selectedMcpTool, input, mcpCredentials);
   }
+  catch { mcpStatus.textContent = 'Tool arguments must be valid JSON.'; return; }
   document.querySelector('#mcp-approval-description').textContent = `${selectedMcpTool.name}: ${selectedMcpTool.description || 'The server did not describe this tool.'} The server may read or change remote data.`;
-  document.querySelector('#mcp-approval-arguments').textContent = JSON.stringify(pendingMcpArguments, null, 2);
+  const previewArguments = redactMcpToolArguments(pendingMcpArguments);
+  document.querySelector('#mcp-approval-arguments').textContent = JSON.stringify(previewArguments, null, 2);
+  if (pendingMcpArguments.member_key) {
+    document.querySelector('#mcp-approval-description').textContent += ' Your Bob Hive key will be sent with this approved call and is hidden in this preview.';
+  }
   document.querySelector('#mcp-approval-dialog').showModal();
 });
 
