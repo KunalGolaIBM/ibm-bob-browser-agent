@@ -35,7 +35,8 @@
 - Added a Bob Shell capability catalog covering documented tool groups, built-ins, slash commands, MCP setup, transports, non-interactive behavior, and ACP. A disposable Bob CLI MCP test initialized and listed a localhost tool and emitted a `use_mcp_tool` request, but the fixture received zero `tools/call` requests even with its tool explicitly allowed. Bob Shell MCP therefore remains unverified from this extension.
 - Re-tested the supplied Bob Hive URL; DNS still returns `ENOTFOUND`, before authentication or MCP initialization. No credentials were sent and no Bob Hive tools/projects were discovered.
 - Added deployment/storage guidance recommending no product backend or database for the first local-companion release, plus a versioned extension-only ZIP builder. The ZIP builder ran successfully and confirmed its archive contains the manifest at the root without `.env` or key material.
-- Ran 21 Node tests successfully, JavaScript syntax checks, HTML parsing, diff checks, and the extension archive build. Added and pushed signed commits `0101f0a` and `66cc4c3` to the IBM-owned remote.
+- Ran 22 Node tests successfully, JavaScript syntax checks, HTML parsing, diff checks, and the extension archive build. Added and pushed signed commits `0101f0a` and `66cc4c3` to the IBM-owned remote.
+- Ran an isolated Playwright Chromium UI check for the updated settings and side panel. It found a browser parse error in the New Chat handler; the extra brace is fixed, the saved-memory opt-in now renders and stays unchecked by default, and New Chat works. A narrow 400px viewport has no horizontal overflow. Added an ES-module syntax regression test; 22 Node tests pass.
 - Left the supplied WebBrain checkout untouched.
 
 ## Current limitations
@@ -46,7 +47,7 @@
 - Bob Hive, remote VM memory, browser actions, and Firefox are not implemented.
 - Project is licensed MIT; the adapted Page Assist helper retains its separate MIT notice in `THIRD_PARTY_NOTICES.md`. Cebian code is not included.
 - Chrome Native Messaging setup requires the unpacked extension ID, running the registration script, and restarting Chrome.
-- The current in-app Chrome extension still needs a reload before it contains these latest source changes. Live Chrome navigation, permission, and memory UI checks remain.
+- The unpacked extension in the user's regular Chrome profile still needs a reload and live navigation/permission checks. Playwright's isolated Chrome for Testing profile loads the UI, but its native host lookup did not find the companion, so the Playwright run could not send a Bob request. The separately tested local native host stream remains the live Bob evidence.
 
 ## Next work, in order
 

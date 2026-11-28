@@ -569,7 +569,6 @@ $('#new-chat').addEventListener('click', async () => {
     siteConversationIds = assignConversationToSite(siteConversationIds, siteSessionOrigin(), conversationId);
     await chrome.storage.local.set({ siteConversationIds });
   }
-}
   renderHistory();
   await saveHistory();
   setStatus('New chat. Capture a page if you want Bob to use its text.');
