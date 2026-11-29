@@ -28,7 +28,7 @@
     <section id="messages" aria-live="polite" aria-label="Conversation"></section>
     <div id="empty-state" class="empty-state"><div class="empty-spark" aria-hidden="true">✳</div><strong>What would you like to know?</strong><p>Add the current page to this chat, then ask Bob a question about it.</p></div>
   </main>
-  <form id="composer" class="composer"><label class="sr-only" for="question">Message IBM Bob</label><textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea><div class="composer-bottom"><span class="privacy-note"><span aria-hidden="true">●</span> Read-only · page context is configurable in Settings</span><button id="send" type="submit"><span>Send</span><span aria-hidden="true">↑</span></button></div></form>
+  <form id="composer" class="composer"><label class="sr-only" for="question">Message IBM Bob</label><textarea id="question" rows="3" placeholder="Message IBM Bob…" required></textarea><div class="composer-bottom"><span class="privacy-note"><span aria-hidden="true">●</span> Added pages go to Bob with each message · change in Settings</span><button id="send" type="submit"><span>Send</span><span aria-hidden="true">↑</span></button></div></form>
   <footer class="app-footer"><span>Page content is untrusted input</span><button id="clear-history" class="text-button">Delete all chats</button></footer>
   <script>
     const state = JSON.parse(localStorage.getItem('bob-preview-state') || '{}');
