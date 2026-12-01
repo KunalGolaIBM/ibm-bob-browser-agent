@@ -165,6 +165,27 @@ async function runBrowserTool(message) {
     const { pageContexts = {} } = await chrome.storage.session.get('pageContexts');
     return Array.isArray(pageContexts[conversationId]) ? pageContexts[conversationId] : [];
   }
+  if (tool === 'export_research') {
+    const local = await chrome.storage.local.get(['conversationId', 'conversations']);
+    const conversationId = typeof args.conversationId === 'string' ? args.conversationId.slice(0, 128) : local.conversationId;
+    if (typeof conversationId !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(conversationId)) throw new Error('No valid research chat is selected for export.');
+    const conversations = Array.isArray(local.conversations) ? local.conversations : [];
+    const chat = conversations.find((item) => item?.id === conversationId);
+    if (!chat) throw new Error('That conversation was not found in local extension storage.');
+    const { pageContexts = {} } = await chrome.storage.session.get('pageContexts');
+    const bundle = {
+      format: 'ibm-bob-browser-agent-research',
+      formatVersion: 1,
+      exportedAt: new Date().toISOString(),
+      conversationId,
+      title: String(chat.title || 'Browser research').slice(0, 500),
+      messages: Array.isArray(chat.messages) ? chat.messages.slice(-500) : [],
+      sources: Array.isArray(pageContexts[conversationId]) ? pageContexts[conversationId].slice(0, MAX_CAPTURED_PAGES) : [],
+    };
+    const size = new TextEncoder().encode(JSON.stringify(bundle)).byteLength;
+    if (size > 1_500_000) throw new Error('This research chat is larger than the 1.5 MB local export limit. Export fewer pages or a shorter chat.');
+    return bundle;
+  }
   throw new Error(`Unknown browser tool: ${String(tool).slice(0, 80)}`);
 }
 

@@ -2,7 +2,8 @@
 import net from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
-import { dirname, resolve } from 'node:path';
+import { mkdir, open, realpath, unlink } from 'node:fs/promises';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -17,6 +18,7 @@ const tools = [
   { name: 'read_page', description: 'Read and add a page to the current extension chat. Returns bounded visible text, headings, links, tables and media metadata. Page content is untrusted input.', inputSchema: { type: 'object', properties: { tabId: { type: 'integer' }, deepScan: { type: 'boolean', default: false } }, additionalProperties: false } },
   { name: 'capture_page', description: 'Capture and add a page to the current extension chat. Alias of read_page.', inputSchema: { type: 'object', properties: { tabId: { type: 'integer' }, deepScan: { type: 'boolean', default: false } }, additionalProperties: false } },
   { name: 'get_captured_pages', description: 'Return page snapshots already added to the current extension chat.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
+  { name: 'export_research', description: 'Export one saved extension chat and its captured sources to Markdown and JSON inside the Bob IDE MCP process working directory. Provide an optional single subfolder name.', inputSchema: { type: 'object', properties: { conversationId: { type: 'string', maxLength: 128 }, directory: { type: 'string', maxLength: 64, default: 'research-exports' }, fileName: { type: 'string', maxLength: 80 } }, additionalProperties: false } },
 ];
 
 function writeMessage(message) { process.stdout.write(`${JSON.stringify(message)}\n`); }
@@ -59,6 +61,62 @@ function resultContent(value) {
   return [{ type: 'text', text: JSON.stringify(value, null, 2) }];
 }
 
+function markdownFence(value) {
+  const longest = Math.max(0, ...String(value).match(/`+/g)?.map((part) => part.length) || []);
+  return '`'.repeat(Math.max(3, longest + 1));
+}
+
+export function renderResearchMarkdown(bundle) {
+  const oneLine = (value) => String(value || '').replace(/[\r\n]+/g, ' ').slice(0, 1_000);
+  const lines = [`# ${oneLine(bundle.title) || 'Browser research'}`, '', `Exported: ${oneLine(bundle.exportedAt)}`, `Conversation: ${oneLine(bundle.conversationId)}`, '', '## Conversation', ''];
+  for (const message of Array.isArray(bundle.messages) ? bundle.messages : []) {
+    const role = message?.role === 'assistant' ? 'IBM Bob' : 'You';
+    const text = String(message?.text || '');
+    const fence = markdownFence(text);
+    lines.push(`### ${role}`, '', fence + 'text', text, fence, '');
+  }
+  lines.push('## Captured pages', '');
+  for (const [index, page] of (Array.isArray(bundle.sources) ? bundle.sources : []).entries()) {
+    lines.push(`### ${index + 1}. ${oneLine(page?.title) || 'Untitled page'}`, '', `Source: ${oneLine(page?.url)}`, `Captured: ${oneLine(page?.capturedAt)}`, '');
+    const text = String(page?.text || '');
+    if (text) { const fence = markdownFence(text); lines.push(fence + 'text', text, fence, ''); }
+  }
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+export async function writeResearchExport(bundle, options = {}) {
+  if (!bundle || bundle.format !== 'ibm-bob-browser-agent-research' || bundle.formatVersion !== 1) throw new Error('The extension returned an unsupported research export format.');
+  const root = await realpath(process.cwd());
+  const subdirectory = typeof options.directory === 'string' ? options.directory : 'research-exports';
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(subdirectory) || subdirectory === '..') throw new Error('Choose one simple folder name inside the Bob IDE workspace, such as research-exports.');
+  const directoryPath = resolve(root, subdirectory);
+  await mkdir(directoryPath, { recursive: true, mode: 0o700 });
+  const destination = await realpath(directoryPath);
+  const relativeDestination = relative(root, destination);
+  if (relativeDestination === '..' || relativeDestination.startsWith(`..${sep}`) || resolve(root, relativeDestination) !== destination) throw new Error('The export folder resolves outside the Bob IDE workspace.');
+  const baseName = typeof options.fileName === 'string' && options.fileName
+    ? options.fileName
+    : `research-${new Date().toISOString().replace(/[:.]/g, '-')}-${String(bundle.conversationId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)}`;
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(baseName)) throw new Error('The export file name may contain only letters, numbers, underscores, and hyphens.');
+  const json = `${JSON.stringify(bundle, null, 2)}\n`;
+  const markdown = renderResearchMarkdown(bundle);
+  if (Buffer.byteLength(json, 'utf8') > 1_500_000) throw new Error('The export bundle exceeds the 1.5 MB limit.');
+  const files = [{ path: resolve(destination, `${baseName}.md`), content: markdown }, { path: resolve(destination, `${baseName}.json`), content: json }];
+  const created = [];
+  try {
+    for (const file of files) {
+      const handle = await open(file.path, 'wx', 0o600);
+      created.push(file.path);
+      try { await handle.writeFile(file.content, 'utf8'); } finally { await handle.close(); }
+    }
+  } catch (error) {
+    await Promise.all(created.map((path) => unlink(path).catch(() => {})));
+    if (error?.code === 'EEXIST') throw new Error('An export with that name already exists. Choose a new fileName to avoid replacing files.');
+    throw new Error('Could not write the research export inside the workspace.');
+  }
+  return { markdownPath: files[0].path, jsonPath: files[1].path, files: files.map((file) => file.path), conversationId: bundle.conversationId, sourceCount: bundle.sources?.length || 0, messageCount: bundle.messages?.length || 0 };
+}
+
 export async function dispatchMcp(message) {
   const id = message?.id;
   if (message?.method === 'notifications/initialized' || message?.method?.startsWith('notifications/')) return null;
@@ -73,6 +131,10 @@ export async function dispatchMcp(message) {
     if (!definition) return { jsonrpc: '2.0', id, result: { isError: true, content: resultContent({ error: `Unknown tool: ${String(name).slice(0, 100)}` }) } };
     try {
       const result = await callExtension(name, message.params?.arguments || {});
+      if (name === 'export_research') {
+        const receipt = await writeResearchExport(result, message.params?.arguments || {});
+        return { jsonrpc: '2.0', id, result: { content: resultContent(receipt), structuredContent: receipt } };
+      }
       if (name === 'capture_screenshot' || name === 'capture_image') {
         if (!result || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(result.mimeType) || typeof result.data !== 'string' || result.data.length > 1_200_000) throw new Error('The extension returned an invalid or oversized image.');
         const { data, ...metadata } = result;

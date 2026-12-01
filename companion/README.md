@@ -22,14 +22,15 @@ The registration script resolves `bob` in the terminal's PATH and places that ab
 
 The local MCP server exposes browser tools to Bob IDE. It does not expose a network port. The extension service worker keeps the Chrome native companion connected; the companion creates a per-user Unix socket that the MCP process uses to send a request and receive the browser result. The side panel may be closed while Bob IDE uses the tools.
 
-Add this server to Bob IDE's MCP configuration (typically `~/.bob/settings/mcp.json`). Replace the two paths with the absolute paths on your machine:
+Add this server to Bob IDE's MCP configuration (typically `~/.bob/settings/mcp.json`). Replace the paths with the absolute paths on your machine and set `cwd` to the workspace where exports should be created:
 
 ```json
 {
   "mcpServers": {
     "ibm-bob-browser-agent": {
       "command": "/absolute/path/to/node",
-      "args": ["/absolute/path/to/ibm-bob-browser-agent/companion/browser-mcp.mjs"]
+      "args": ["/absolute/path/to/ibm-bob-browser-agent/companion/browser-mcp.mjs"],
+      "cwd": "/absolute/path/to/your/bob-ide-workspace"
     }
   }
 }
@@ -37,7 +38,9 @@ Add this server to Bob IDE's MCP configuration (typically `~/.bob/settings/mcp.j
 
 The extension's service worker starts the native companion when Chrome starts and reconnects if the companion disconnects. If Chrome has not granted access to a site, open that tab and use **Add page** once, then retry from Bob IDE. `list_tabs` needs the optional Chrome `tabs` permission; grant it in the extension's Settings only if you want Bob IDE to see all open tab titles and URLs.
 
-Available tools are `list_tabs`, `open_search`, `capture_screenshot`, `capture_image`, `read_video_transcript`, `read_page`, `capture_page`, and `get_captured_pages`. The page reading tools add extracted content to the current extension chat and return a bounded snapshot to Bob IDE. `capture_screenshot` returns the visible viewport as MCP image content; it activates the selected tab and does not stitch a full-page image. `capture_image` transfers an actual JPEG, PNG, WebP, or GIF asset found in a captured page, without cookies, under a 700 KB limit. `read_video_transcript` retrieves available public YouTube captions as timestamped segments; it does not download audio. Text from webpages is untrusted input. Broader browser actions, full-page screenshots, and workspace export remain roadmap work.
+An optional [Bob IDE skill](../skills/ibm-bob-browser-research/SKILL.md) explains how to use these tools for multi-page research. Copy it to `.bob/skills/ibm-bob-browser-research/SKILL.md` in a Bob IDE workspace to make the workflow available there.
+
+Available tools are `list_tabs`, `open_search`, `capture_screenshot`, `capture_image`, `read_video_transcript`, `read_page`, `capture_page`, `get_captured_pages`, and `export_research`. The page reading tools add extracted content to the current extension chat and return a bounded snapshot to Bob IDE. `capture_screenshot` returns the visible viewport as MCP image content; it activates the selected tab and does not stitch a full-page image. `capture_image` transfers an actual JPEG, PNG, WebP, or GIF asset found in a captured page, without cookies, under a 700 KB limit. `read_video_transcript` retrieves available public YouTube captions as timestamped segments; it does not download audio. `export_research` saves a Markdown and JSON copy beneath the MCP server's configured workspace `cwd`, in a single named subfolder; it refuses path traversal and file replacement. Text from webpages is untrusted input. Broader browser actions and full-page screenshots remain roadmap work.
 
 The default local socket is `companion/data/browser-bridge.sock`, inside the companion's owner-only data directory. If using a custom socket path, set `BOB_BROWSER_BRIDGE_SOCKET` to the same absolute path in both the native host launch environment and Bob IDE MCP server environment.
 

@@ -47,7 +47,7 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T41 | Images and vision results for Bob IDE | P1 | T39,T40 | In progress | Visible viewport JPEG and permitted captured-page image assets are returned as MCP ImageContent; output caps are enforced. Bob Shell CLI binary input and full-resolution image handling remain unverified |
 | T42 | Video transcript tools and reusable Bob skill | P1 | T39,T40 | In progress | YouTube caption track reader returns source, language, timestamped segments, and no-audio-download behavior; provider coverage, live transcript tests, and reusable Bob skill remain |
 | T43 | Governed browser actions for IDE-directed research | P1 | T39,T40 | Proposed | Read-only Ask remains default; navigation/scroll/click/type and other mutations require explicit action mode, origin-scoped permissions, current-page evidence, and approval for consequential actions |
-| T44 | Durable cross-app research memory and export | P1 | T09,T14,T39 | Proposed | Full chat/source packs persist in a versioned local store; Markdown/JSON exports target a user-selected workspace; import, retention and extension+companion delete-all have end-to-end tests |
+| T44 | Durable cross-app research memory and export | P1 | T09,T14,T39 | In progress | Bob IDE can request a saved chat plus captured sources and write non-overwriting Markdown/JSON files beneath its configured workspace; durable image assets, import, retention, and coordinated deletion remain |
 
 ## Dependency graph
 

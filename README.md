@@ -128,9 +128,9 @@ Automatic following is **off by default**. Clicking **Add page** requests option
 
 ## Connect Bob IDE
 
-The first local MCP slice provides `list_tabs`, `open_search`, `capture_screenshot`, `capture_image`, `read_video_transcript`, `read_page`, `capture_page`, and `get_captured_pages`. Screenshots and permitted image assets are returned as actual MCP image content for Bob IDE's vision capable model; available YouTube captions are returned as timestamped text. The extension service worker keeps the local companion channel available, so Bob IDE can use the tools while the side panel is closed. See [the companion bridge setup](companion/README.md#connect-ibm-bob-ide) for the MCP configuration block and current permission limits.
+The first local MCP slice provides `list_tabs`, `open_search`, `capture_screenshot`, `capture_image`, `read_video_transcript`, `read_page`, `capture_page`, `get_captured_pages`, and `export_research`. Screenshots and permitted image assets are returned as actual MCP image content for Bob IDE's vision capable model; available YouTube captions are returned as timestamped text. Research can be exported to Markdown and JSON inside the configured workspace. The extension service worker keeps the local companion channel available, so Bob IDE can use the tools while the side panel is closed. See [the companion bridge setup](companion/README.md#connect-ibm-bob-ide) for the MCP configuration block and current permission limits.
 
-The MCP server can only invoke browser tools explicitly listed by this extension. Bob IDE cannot directly control Chrome or bypass its site permissions. Video transcripts, full-page captures, broader page actions, and workspace export are still roadmap work.
+The MCP server can only invoke browser tools explicitly listed by this extension. Bob IDE cannot directly control Chrome or bypass its site permissions. Full-page captures and broader page actions are still roadmap work. The [optional Bob IDE skill](skills/ibm-bob-browser-research/SKILL.md) documents a multi-page research workflow.
 
 ### Try a synthetic page
 

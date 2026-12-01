@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import os from 'node:os';
 import { resolve } from 'node:path';
-import { unlink } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, unlink } from 'node:fs/promises';
 
 const socketPath = resolve(os.tmpdir(), `ibm-bob-browser-test-${process.pid}.sock`);
 process.env.BOB_BROWSER_BRIDGE_SOCKET = socketPath;
-const { dispatchMcp, callExtension } = await import('../companion/browser-mcp.mjs');
+const { dispatchMcp, callExtension, writeResearchExport } = await import('../companion/browser-mcp.mjs');
 
 test('MCP initialize and tools/list expose the first bidirectional browser tools', async () => {
   const init = await dispatchMcp({ jsonrpc: '2.0', id: 1, method: 'initialize' });
   assert.equal(init.result.serverInfo.name, 'ibm-bob-browser-agent');
   assert.ok(init.result.capabilities.tools);
   const listing = await dispatchMcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-  assert.deepEqual(listing.result.tools.map((tool) => tool.name), ['list_tabs', 'open_search', 'capture_screenshot', 'capture_image', 'read_video_transcript', 'read_page', 'capture_page', 'get_captured_pages']);
+  assert.deepEqual(listing.result.tools.map((tool) => tool.name), ['list_tabs', 'open_search', 'capture_screenshot', 'capture_image', 'read_video_transcript', 'read_page', 'capture_page', 'get_captured_pages', 'export_research']);
 });
 
 test('MCP tool calls round-trip over the private companion socket', async () => {
@@ -71,5 +71,23 @@ test('screenshot responses contain MCP image content and do not duplicate base64
   } finally {
     await new Promise((resolveClose) => server.close(resolveClose));
     await unlink(socketPath).catch(() => {});
+  }
+});
+
+test('research export writes Markdown and JSON only inside the selected workspace folder', async () => {
+  const originalCwd = process.cwd();
+  const root = await mkdtemp(resolve(os.tmpdir(), `bob-research-export-${process.pid}-`));
+  process.chdir(root);
+  const bundle = { format: 'ibm-bob-browser-agent-research', formatVersion: 1, exportedAt: '2026-12-01T00:00:00.000Z', conversationId: 'chat-1', title: 'Example research', messages: [{ role: 'user', text: 'Summarize this source.' }], sources: [{ title: 'Example', url: 'https://example.test', text: 'Captured page text' }] };
+  try {
+    await assert.rejects(() => writeResearchExport(bundle, { directory: '../outside', fileName: 'bad' }), /one simple folder name/);
+    const receipt = await writeResearchExport(bundle, { directory: 'exports', fileName: 'research-test' });
+    assert.equal(receipt.sourceCount, 1);
+    assert.match(await readFile(receipt.markdownPath, 'utf8'), /Captured page text/);
+    assert.equal(JSON.parse(await readFile(receipt.jsonPath, 'utf8')).conversationId, 'chat-1');
+    await assert.rejects(() => writeResearchExport(bundle, { directory: 'exports', fileName: 'research-test' }), /already exists/);
+  } finally {
+    process.chdir(originalCwd);
+    await rm(root, { recursive: true, force: true });
   }
 });
