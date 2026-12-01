@@ -2,7 +2,7 @@
 import net from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
-import { mkdir, open, realpath, unlink } from 'node:fs/promises';
+import { lstat, mkdir, open, realpath, unlink } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +19,7 @@ const tools = [
   { name: 'inspect_elements', description: 'Inspect visible DOM elements by an optional CSS selector or use the common-content-and-controls default. Does not return form values, password values, or HTML source.', inputSchema: { type: 'object', properties: { tabId: { type: 'integer' }, selector: { type: 'string', maxLength: 300 }, limit: { type: 'integer', minimum: 1, maximum: 50, default: 25 } }, additionalProperties: false } },
   { name: 'capture_page', description: 'Capture and add a page to the current extension chat. Alias of read_page.', inputSchema: { type: 'object', properties: { tabId: { type: 'integer' }, deepScan: { type: 'boolean', default: false } }, additionalProperties: false } },
   { name: 'get_captured_pages', description: 'Return page snapshots already added to the current extension chat.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
-  { name: 'export_research', description: 'Export one saved extension chat and its captured sources to Markdown and JSON inside the Bob IDE MCP process working directory. Provide an optional single subfolder name.', inputSchema: { type: 'object', properties: { conversationId: { type: 'string', maxLength: 128 }, directory: { type: 'string', maxLength: 64, default: 'research-exports' }, fileName: { type: 'string', maxLength: 80 } }, additionalProperties: false } },
+  { name: 'export_research', description: 'Export one saved extension chat and its captured sources to Markdown and JSON inside the Bob IDE MCP process working directory. Provide an optional relative folder path.', inputSchema: { type: 'object', properties: { conversationId: { type: 'string', maxLength: 128 }, directory: { type: 'string', maxLength: 240, default: 'research-exports' }, fileName: { type: 'string', maxLength: 80 } }, additionalProperties: false } },
 ];
 
 function writeMessage(message) { process.stdout.write(`${JSON.stringify(message)}\n`); }
@@ -89,9 +89,19 @@ export async function writeResearchExport(bundle, options = {}) {
   if (!bundle || bundle.format !== 'ibm-bob-browser-agent-research' || bundle.formatVersion !== 1) throw new Error('The extension returned an unsupported research export format.');
   const root = await realpath(process.cwd());
   const subdirectory = typeof options.directory === 'string' ? options.directory : 'research-exports';
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(subdirectory) || subdirectory === '..') throw new Error('Choose one simple folder name inside the Bob IDE workspace, such as research-exports.');
-  const directoryPath = resolve(root, subdirectory);
-  await mkdir(directoryPath, { recursive: true, mode: 0o700 });
+  const segments = subdirectory.split('/');
+  if (subdirectory.length > 240 || segments.length > 8 || segments.some((segment) => !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(segment) || segment === '..')) throw new Error('Choose a relative folder path inside the Bob IDE workspace, such as research-exports or notes/research.');
+  let directoryPath = root;
+  for (const segment of segments) {
+    directoryPath = resolve(directoryPath, segment);
+    try {
+      const info = await lstat(directoryPath);
+      if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('Export folders must be real directories inside the workspace.');
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+      await mkdir(directoryPath, { mode: 0o700 });
+    }
+  }
   const destination = await realpath(directoryPath);
   const relativeDestination = relative(root, destination);
   if (relativeDestination === '..' || relativeDestination.startsWith(`..${sep}`) || resolve(root, relativeDestination) !== destination) throw new Error('The export folder resolves outside the Bob IDE workspace.');

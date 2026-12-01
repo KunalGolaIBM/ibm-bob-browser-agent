@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import os from 'node:os';
 import { resolve } from 'node:path';
-import { mkdtemp, readFile, rm, unlink } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, unlink } from 'node:fs/promises';
 
 const socketPath = resolve(os.tmpdir(), `ibm-bob-browser-test-${process.pid}.sock`);
 process.env.BOB_BROWSER_BRIDGE_SOCKET = socketPath;
@@ -77,17 +77,21 @@ test('screenshot responses contain MCP image content and do not duplicate base64
 test('research export writes Markdown and JSON only inside the selected workspace folder', async () => {
   const originalCwd = process.cwd();
   const root = await mkdtemp(resolve(os.tmpdir(), `bob-research-export-${process.pid}-`));
+  const outside = await mkdtemp(resolve(os.tmpdir(), `bob-research-outside-${process.pid}-`));
   process.chdir(root);
   const bundle = { format: 'ibm-bob-browser-agent-research', formatVersion: 1, exportedAt: '2026-12-01T00:00:00.000Z', conversationId: 'chat-1', title: 'Example research', messages: [{ role: 'user', text: 'Summarize this source.' }], sources: [{ title: 'Example', url: 'https://example.test', text: 'Captured page text' }] };
   try {
-    await assert.rejects(() => writeResearchExport(bundle, { directory: '../outside', fileName: 'bad' }), /one simple folder name/);
-    const receipt = await writeResearchExport(bundle, { directory: 'exports', fileName: 'research-test' });
+    await assert.rejects(() => writeResearchExport(bundle, { directory: '../outside', fileName: 'bad' }), /relative folder path/);
+    await symlink(outside, resolve(root, 'linked'));
+    await assert.rejects(() => writeResearchExport(bundle, { directory: 'linked/escape', fileName: 'bad' }), /real directories/);
+    const receipt = await writeResearchExport(bundle, { directory: 'notes/exports', fileName: 'research-test' });
     assert.equal(receipt.sourceCount, 1);
     assert.match(await readFile(receipt.markdownPath, 'utf8'), /Captured page text/);
     assert.equal(JSON.parse(await readFile(receipt.jsonPath, 'utf8')).conversationId, 'chat-1');
-    await assert.rejects(() => writeResearchExport(bundle, { directory: 'exports', fileName: 'research-test' }), /already exists/);
+    await assert.rejects(() => writeResearchExport(bundle, { directory: 'notes/exports', fileName: 'research-test' }), /already exists/);
   } finally {
     process.chdir(originalCwd);
     await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
   }
 });
