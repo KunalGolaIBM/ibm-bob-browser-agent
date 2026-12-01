@@ -173,6 +173,8 @@ test('the extension service worker owns Native Messaging and routes browser tool
   assert.match(worker, /tool === 'capture_image'/);
   assert.match(worker, /tool === 'read_video_transcript'/);
   assert.match(worker, /tool === 'export_research'/);
+  assert.match(worker, /tool === 'inspect_elements'/);
+  assert.match(worker, /password \(value omitted\)/);
   assert.match(worker, /chrome\.runtime\.onStartup\.addListener/);
   assert.match(sidepanel, /type: 'native-request'/);
   assert.doesNotMatch(sidepanel, /chrome\.runtime\.connectNative/);

@@ -14,7 +14,7 @@ test('MCP initialize and tools/list expose the first bidirectional browser tools
   assert.equal(init.result.serverInfo.name, 'ibm-bob-browser-agent');
   assert.ok(init.result.capabilities.tools);
   const listing = await dispatchMcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-  assert.deepEqual(listing.result.tools.map((tool) => tool.name), ['list_tabs', 'open_search', 'capture_screenshot', 'capture_image', 'read_video_transcript', 'read_page', 'capture_page', 'get_captured_pages', 'export_research']);
+  assert.deepEqual(listing.result.tools.map((tool) => tool.name), ['list_tabs', 'open_search', 'capture_screenshot', 'capture_image', 'read_video_transcript', 'read_page', 'inspect_elements', 'capture_page', 'get_captured_pages', 'export_research']);
 });
 
 test('MCP tool calls round-trip over the private companion socket', async () => {

@@ -160,6 +160,39 @@ async function runBrowserTool(message) {
     publishNativeEvent({ type: 'pages-updated', conversationId });
     return { ...page, addedToCurrentChat: true, pageLimit: MAX_CAPTURED_PAGES };
   }
+  if (tool === 'inspect_elements') {
+    let tabId = Number.isInteger(args.tabId) ? args.tabId : null;
+    if (tabId == null) tabId = (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null;
+    const tab = Number.isInteger(tabId) ? await chrome.tabs.get(tabId).catch(() => null) : null;
+    if (!tab?.url || !/^https?:/.test(tab.url)) throw new Error('Choose a regular HTTP or HTTPS tab to inspect.');
+    const origin = new URL(tab.url).origin;
+    if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) throw new Error(`Chrome has not granted page access to ${origin}; use Add page once, then retry.`);
+    const selector = typeof args.selector === 'string' ? args.selector.slice(0, 300) : '';
+    const limit = Math.max(1, Math.min(50, Number(args.limit) || 25));
+    const [inspected] = await chrome.scripting.executeScript({ target: { tabId }, args: [{ selector, limit }], func: ({ selector, limit }) => {
+      let nodes;
+      try {
+        nodes = selector ? [...document.querySelectorAll(selector)] : [...document.querySelectorAll('h1,h2,h3,a,button,[role],input,select,textarea')];
+      } catch { return { error: 'The CSS selector is invalid.' }; }
+      const items = [];
+      for (const element of nodes) {
+        if (items.length >= limit) break;
+        if (!element.getClientRects().length) continue;
+        const tag = element.tagName.toLowerCase();
+        const type = (element.getAttribute('type') || '').toLowerCase();
+        const labels = element.labels ? [...element.labels].map((label) => label.innerText).join(' ') : '';
+        const text = tag === 'input' || tag === 'textarea' || tag === 'select' ? '' : String(element.innerText || element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+        let href = '';
+        if (element instanceof HTMLAnchorElement || element instanceof HTMLAreaElement) {
+          try { const parsed = new URL(element.href); href = `${parsed.origin}${parsed.pathname}`; } catch { /* Skip malformed links. */ }
+        }
+        items.push({ tag, type: type === 'password' ? 'password (value omitted)' : type, role: String(element.getAttribute('role') || ''), name: String(element.getAttribute('aria-label') || labels || element.getAttribute('title') || '').slice(0, 200), text, id: String(element.id || '').slice(0, 100), className: String(typeof element.className === 'string' ? element.className : '').slice(0, 160), href });
+      }
+      return { title: String(document.title || '').slice(0, 300), url: `${location.origin}${location.pathname}`, selector: selector || '(common content and controls)', count: items.length, items };
+    } });
+    if (inspected?.result?.error) throw new Error(inspected.result.error);
+    return inspected?.result || { title: tab.title || '', url: origin, count: 0, items: [] };
+  }
   if (tool === 'get_captured_pages') {
     const { conversationId = 'default' } = await chrome.storage.local.get('conversationId');
     const { pageContexts = {} } = await chrome.storage.session.get('pageContexts');

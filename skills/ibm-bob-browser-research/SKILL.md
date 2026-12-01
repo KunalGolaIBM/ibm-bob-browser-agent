@@ -12,6 +12,7 @@ Use this skill when a browser task benefits from reading one or more pages in th
 - `list_tabs`: find open tabs by title or URL. It requires the user's optional Chrome `tabs` permission.
 - `open_search`: open a Google search in a new tab and return its `tabId`.
 - `read_page` / `capture_page`: read a bounded page snapshot and add it to the current extension chat. Pass `tabId` for a specific page.
+- `inspect_elements`: inspect visible DOM element summaries by CSS selector without reading form values or raw HTML.
 - `capture_screenshot`: capture the visible viewport as image content for visual questions.
 - `capture_image`: send one actual image asset from the captured page's image list as image content.
 - `read_video_transcript`: return available YouTube captions with timestamps and language.
