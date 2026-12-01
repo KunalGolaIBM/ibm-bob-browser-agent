@@ -128,9 +128,9 @@ Automatic following is **off by default**. Clicking **Add page** requests option
 
 ## Connect Bob IDE
 
-The first local MCP slice provides `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. The extension service worker keeps the local companion channel available, so Bob IDE can use the tools while the side panel is closed. See [the companion bridge setup](companion/README.md#connect-ibm-bob-ide) for the MCP configuration block and current permission limits.
+The first local MCP slice provides `list_tabs`, `open_search`, `capture_screenshot`, `capture_image`, `read_page`, `capture_page`, and `get_captured_pages`. Screenshots and permitted image assets are returned as actual MCP image content for Bob IDE's vision capable model. The extension service worker keeps the local companion channel available, so Bob IDE can use the tools while the side panel is closed. See [the companion bridge setup](companion/README.md#connect-ibm-bob-ide) for the MCP configuration block and current permission limits.
 
-The MCP server can only invoke browser tools explicitly listed by this extension. Bob IDE cannot directly control Chrome or bypass its site permissions. Screenshots/images, video transcripts, full-page captures, broader page actions, and workspace export are still roadmap work.
+The MCP server can only invoke browser tools explicitly listed by this extension. Bob IDE cannot directly control Chrome or bypass its site permissions. Video transcripts, full-page captures, broader page actions, and workspace export are still roadmap work.
 
 ### Try a synthetic page
 
@@ -148,6 +148,7 @@ Open <http://127.0.0.1:8766/preview/synthetic-test-page.html> in Chrome and use 
 node --test tests/*.test.mjs
 node --check extension/src/sidepanel.js
 node --check extension/src/service-worker.js
+node --check companion/browser-mcp.mjs
 node --check extension/src/options.js
 node --check companion/native-host.mjs
 ```

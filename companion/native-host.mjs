@@ -15,6 +15,7 @@ const dataDirectory = resolve(process.env.BOB_COMPANION_DATA_DIR || resolve(here
 const sessionFile = resolve(dataDirectory, 'conversations.json');
 const workspace = resolve(dataDirectory, 'workspace');
 const MAX_FRAME_BYTES = 128 * 1024;
+const MAX_NATIVE_MESSAGE_BYTES = 2 * 1024 * 1024;
 const MAX_PAGE_CONTEXTS = 4;
 const MAX_CONTEXT_PAGE_CHARS = 12_000;
 const MAX_QUESTION_CHARS = 8_000;
@@ -126,7 +127,7 @@ function readFrames(onFrame) {
         if (pending.length < 4) break;
         expected = pending.readUInt32LE(0);
         pending = pending.subarray(4);
-        if (expected < 2 || expected > MAX_FRAME_BYTES) {
+        if (expected < 2 || expected > MAX_NATIVE_MESSAGE_BYTES) {
           writeFrame({ type: 'error', requestId: 'unknown', error: 'Message exceeds the local companion size limit.' });
           process.exitCode = 1;
           process.stdin.destroy();

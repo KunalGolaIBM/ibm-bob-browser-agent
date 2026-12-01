@@ -56,6 +56,43 @@ async function runBrowserTool(message) {
     const tab = await chrome.tabs.create({ url: `https://www.google.com/search?q=${encodeURIComponent(query)}`, active: args.active !== false });
     return { tabId: tab.id, url: tab.url || '', title: tab.title || '', message: 'Search opened. Wait for the tab to finish loading, then call read_page with this tabId.' };
   }
+  if (tool === 'capture_screenshot') {
+    let tabId = Number.isInteger(args.tabId) ? args.tabId : null;
+    if (tabId == null) tabId = (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null;
+    const tab = Number.isInteger(tabId) ? await chrome.tabs.get(tabId).catch(() => null) : null;
+    if (!tab?.url || !/^https?:/.test(tab.url)) throw new Error('Choose a regular HTTP or HTTPS tab for screenshot capture.');
+    const origin = new URL(tab.url).origin;
+    if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) throw new Error(`Chrome has not granted page access to ${origin}; open that tab and use Add page once, then retry.`);
+    await chrome.tabs.update(tabId, { active: true });
+    const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 55 });
+    const encoded = dataUrl?.split(',')[1] || '';
+    if (!encoded || encoded.length > 1_200_000) throw new Error('The screenshot is larger than the safe transfer limit. Reduce the browser zoom or capture a smaller visible area.');
+    return { mimeType: 'image/jpeg', data: encoded, title: tab.title || '', url: tab.url, capturedAt: new Date().toISOString(), captureType: 'visible-viewport' };
+  }
+  if (tool === 'capture_image') {
+    const imageUrl = typeof args.src === 'string' ? args.src.slice(0, 4_096) : '';
+    let parsedImageUrl;
+    try { parsedImageUrl = new URL(imageUrl); } catch { throw new Error('Provide an image URL returned in a captured page.'); }
+    if (!['http:', 'https:'].includes(parsedImageUrl.protocol)) throw new Error('Only HTTP or HTTPS image assets can be returned.');
+    const { conversationId = 'default' } = await chrome.storage.local.get('conversationId');
+    const { pageContexts = {} } = await chrome.storage.session.get('pageContexts');
+    const pages = Array.isArray(pageContexts[conversationId]) ? pageContexts[conversationId] : [];
+    if (!pages.some((page) => Array.isArray(page.images) && page.images.some((image) => image.src === parsedImageUrl.href))) {
+      throw new Error('Capture the page first; image tools only fetch image URLs found in its captured image list.');
+    }
+    if (!(await chrome.permissions.contains({ origins: [`${parsedImageUrl.origin}/*`] }))) {
+      throw new Error(`Chrome has not granted access to image host ${parsedImageUrl.origin}. Grant site access in extension Settings, then retry.`);
+    }
+    const response = await fetch(parsedImageUrl.href, { credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!response.ok) throw new Error(`The image server returned HTTP ${response.status}.`);
+    const mimeType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mimeType)) throw new Error('This image format is not supported for transfer (SVG and unknown types are excluded).');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length || bytes.length > 700_000) throw new Error('The image exceeds the 700 KB transfer limit.');
+    let binary = '';
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    return { mimeType, data: btoa(binary), title: parsedImageUrl.pathname.split('/').pop() || 'Page image', url: parsedImageUrl.href, capturedAt: new Date().toISOString(), captureType: 'page-image-asset' };
+  }
   if (tool === 'read_page' || tool === 'capture_page') {
     let tabId = Number.isInteger(args.tabId) ? args.tabId : null;
     if (tabId == null) tabId = (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null;

@@ -11,6 +11,8 @@ const PROTOCOL_VERSION = '2024-11-05';
 const tools = [
   { name: 'list_tabs', description: 'List open Chrome tabs, including title, URL, active state and tab ID. Requires the optional tabs permission.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'open_search', description: 'Open a Google search in a new Chrome tab. Then call read_page with the returned tabId after it loads.', inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 1, maxLength: 500 }, active: { type: 'boolean', default: true } }, required: ['query'], additionalProperties: false } },
+  { name: 'capture_screenshot', description: 'Capture the visible viewport of a permitted Chrome tab and return it as an image. This activates the selected tab first; it does not stitch a full-page screenshot.', inputSchema: { type: 'object', properties: { tabId: { type: 'integer' } }, additionalProperties: false } },
+  { name: 'capture_image', description: 'Fetch one actual image asset listed by a page already captured in the current chat and return it as MCP image content. Requires Chrome permission for that image host; sends no cookies.', inputSchema: { type: 'object', properties: { src: { type: 'string', format: 'uri', maxLength: 4096 } }, required: ['src'], additionalProperties: false } },
   { name: 'read_page', description: 'Read and add a page to the current extension chat. Returns bounded visible text, headings, links, tables and media metadata. Page content is untrusted input.', inputSchema: { type: 'object', properties: { tabId: { type: 'integer' }, deepScan: { type: 'boolean', default: false } }, additionalProperties: false } },
   { name: 'capture_page', description: 'Capture and add a page to the current extension chat. Alias of read_page.', inputSchema: { type: 'object', properties: { tabId: { type: 'integer' }, deepScan: { type: 'boolean', default: false } }, additionalProperties: false } },
   { name: 'get_captured_pages', description: 'Return page snapshots already added to the current extension chat.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
@@ -70,6 +72,11 @@ export async function dispatchMcp(message) {
     if (!definition) return { jsonrpc: '2.0', id, result: { isError: true, content: resultContent({ error: `Unknown tool: ${String(name).slice(0, 100)}` }) } };
     try {
       const result = await callExtension(name, message.params?.arguments || {});
+      if (name === 'capture_screenshot' || name === 'capture_image') {
+        if (!result || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(result.mimeType) || typeof result.data !== 'string' || result.data.length > 1_200_000) throw new Error('The extension returned an invalid or oversized image.');
+        const { data, ...metadata } = result;
+        return { jsonrpc: '2.0', id, result: { content: [{ type: 'image', data, mimeType: result.mimeType }, ...resultContent(metadata)], structuredContent: metadata } };
+      }
       return { jsonrpc: '2.0', id, result: { content: resultContent(result), structuredContent: result } };
     } catch (error) {
       return { jsonrpc: '2.0', id, result: { isError: true, content: resultContent({ error: error.message }) } };

@@ -30,7 +30,7 @@ Extension service worker ── Chrome tabs/scripting APIs
 
 The extension service worker owns the long-lived Native Messaging connection and routes both side-panel chat requests and MCP browser requests through it. It reconnects after a companion disconnect. Bob IDE's STDIO process has no direct Chrome privileges; it can invoke only the MCP tools the server exposes.
 
-Implemented first slice: the STDIO MCP server, owner-only socket under `companion/data`, correlated request/response routing through the native host and extension service worker, plus `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. MCP protocol and socket round-trip tests pass. This is not yet a verified live Bob IDE test.
+Implemented first slice: the STDIO MCP server, owner-only socket under `companion/data`, correlated request/response routing through the native host and extension service worker, plus `list_tabs`, `open_search`, `capture_screenshot`, `capture_image`, `read_page`, `capture_page`, and `get_captured_pages`. Visible viewport screenshots and permission-checked page image assets are returned as MCP image content. MCP protocol and socket round-trip tests pass. This is not yet a verified live Bob IDE test.
 
 ## MCP capability groups
 

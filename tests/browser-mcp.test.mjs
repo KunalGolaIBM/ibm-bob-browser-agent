@@ -14,7 +14,7 @@ test('MCP initialize and tools/list expose the first bidirectional browser tools
   assert.equal(init.result.serverInfo.name, 'ibm-bob-browser-agent');
   assert.ok(init.result.capabilities.tools);
   const listing = await dispatchMcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-  assert.deepEqual(listing.result.tools.map((tool) => tool.name), ['list_tabs', 'open_search', 'read_page', 'capture_page', 'get_captured_pages']);
+  assert.deepEqual(listing.result.tools.map((tool) => tool.name), ['list_tabs', 'open_search', 'capture_screenshot', 'capture_image', 'read_page', 'capture_page', 'get_captured_pages']);
 });
 
 test('MCP tool calls round-trip over the private companion socket', async () => {
@@ -47,4 +47,29 @@ test('MCP unknown tools fail without contacting the extension', async () => {
   const response = await dispatchMcp({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'run_arbitrary_code', arguments: {} } });
   assert.equal(response.result.isError, true);
   assert.match(response.result.content[0].text, /Unknown tool/);
+});
+
+test('screenshot responses contain MCP image content and do not duplicate base64 in metadata', async () => {
+  await unlink(socketPath).catch(() => {});
+  const server = net.createServer((socket) => {
+    let buffer = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk) => {
+      buffer += chunk;
+      const end = buffer.indexOf('\n');
+      if (end < 0) return;
+      const request = JSON.parse(buffer.slice(0, end));
+      socket.end(`${JSON.stringify({ requestId: request.requestId, result: { mimeType: 'image/jpeg', data: 'aW1hZ2U=', title: 'Demo', url: 'https://example.test', capturedAt: '2026-12-01T00:00:00.000Z', captureType: 'visible-viewport' } })}\n`);
+    });
+  });
+  await new Promise((resolveListen, reject) => server.listen(socketPath, (error) => error ? reject(error) : resolveListen()));
+  try {
+    const response = await dispatchMcp({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'capture_screenshot', arguments: {} } });
+    assert.deepEqual(response.result.content[0], { type: 'image', data: 'aW1hZ2U=', mimeType: 'image/jpeg' });
+    assert.equal(response.result.structuredContent.title, 'Demo');
+    assert.equal(Object.hasOwn(response.result.structuredContent, 'data'), false);
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose));
+    await unlink(socketPath).catch(() => {});
+  }
 });
