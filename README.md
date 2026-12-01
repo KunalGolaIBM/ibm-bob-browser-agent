@@ -36,6 +36,7 @@ IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking I
 - **Local chat backups:** export chats and captured sources to JSON or merge a backup into the current profile without overwriting existing chats.
 - **Explicit local memory:** save a short personal-context note in this Chrome profile and include it in an individual Bob message only when selected. Memory is included in local backup files.
 - **Local Bob Shell bridge:** the extension talks to a Native Messaging companion; the Bob API key stays on the companion machine. Bob's streamed response appears in the panel, and you can stop a running response.
+- **Early Bob IDE bridge:** a local STDIO MCP server lets Bob IDE request tab listing, web search, page reading/capture, and the current chat's captured pages. Results travel back to the IDE over a private local socket. Keep the extension side panel open while using the initial bridge.
 - **Streamable HTTP MCP:** Settings can connect to an HTTP MCP endpoint, list tools, and run a selected tool after showing its arguments and asking for confirmation. Credentials stay in the open settings page and companion process; only the non-secret endpoint profile is saved.
 - **MCP separation:** the Settings connector is not Bob Shell's MCP registry. The page-Q&A adapter intentionally does not expose remote MCP tools to Bob; see the [Bob Shell capability catalog](docs/research/BOB_SHELL_CAPABILITY_CATALOG.md).
 - **Read-only browser scope:** the assistant cannot click, submit forms, navigate, or change page content.
@@ -53,6 +54,12 @@ Side panel ── attached page context + question (default on) ──► Local 
 ```
 
 The extension does not call Bob's cloud API directly. The companion runs Bob Shell locally, stores its conversation history on the device, and returns the answer to the side panel.
+
+For IDE-directed browser research, the route is bidirectional:
+
+```text
+Bob IDE ⇄ local browser MCP server ⇄ private socket ⇄ companion ⇄ extension side panel ⇄ Chrome tabs
+```
 
 ## Requirements
 
@@ -118,6 +125,12 @@ See:
 5. Turn off **Include captured pages in Bob messages** in Settings to keep captured pages local while continuing to capture them.
 
 Automatic following is **off by default**. Clicking **Add page** requests optional access to tabs and HTTP/HTTPS sites the first time. Chrome's grant lets the extension read those sites until access is revoked in extension settings. Adding a page attaches its snapshot to the current chat; Bob Shell receives it with your next question, not as a separate request when you click Add page. Page inclusion is on by default and can be turned off in Settings.
+
+## Connect Bob IDE
+
+The first local MCP slice provides `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. Open the extension side panel in Chrome before asking Bob IDE to use them. See [the companion bridge setup](companion/README.md#connect-ibm-bob-ide) for the MCP configuration block and current permission limits.
+
+The MCP server can only invoke browser tools explicitly listed by this extension. Bob IDE cannot directly control Chrome or bypass its site permissions. Screenshots/images, video transcripts, full-page captures, broader page actions, and workspace export are still roadmap work.
 
 ### Try a synthetic page
 

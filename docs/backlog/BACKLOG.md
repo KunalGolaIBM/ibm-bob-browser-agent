@@ -42,6 +42,12 @@ This backlog targets broad WebBrain feature coverage in staged epics. Priority o
 | T36 | Bob Hive project selection and shared research publishing | P1 | T15,T16,T24 | Partial; live auth blocked on credentials | Bob Hive Settings now offers an explicitly approved project-list action and schema-gated member/key arguments; verify with a real member, then add project selection, source-pack preview, confirmed publishing, and receipts |
 | T37 | Bob Hive registration and membership onboarding | P2 | T16,T36 | Partial; user action required | Settings validates the chosen member ID, warns that registration may rotate an existing key, and requires approval; registration and key handling remain unverified with a real user ID |
 | T38 | Settings parity: appearance, motion, sound, privacy and budgets | P1 | T10,T23 | In progress | Device-saved system/light/dark theme, animation toggle that honors OS reduced motion, and opt-in completion tone are implemented; searchable sections, privacy controls, and budget settings remain |
+| T39 | Two-way Bob IDE browser MCP bridge | P0 | T07,T08,T34 | In progress | Local STDIO MCP server and private Unix socket forward correlated tool requests through the open extension side panel; unit round-trip passes. Move Native Messaging ownership to the service worker and verify Bob IDE end to end |
+| T40 | Browser research tools: tabs, search, DOM, accessibility, screenshots and PDF | P1 | T12,T39 | Proposed | Bob IDE can list permitted tabs, open a search tab, read bounded page/accessibility data, inspect safe element summaries, capture visible screenshots, and read PDFs; each response identifies source and truncation |
+| T41 | Images and vision results for Bob IDE | P1 | T39,T40 | Proposed | Screenshot and requested image crops are returned as MCP ImageContent to a vision-capable Bob IDE model with size/count limits; Bob Shell CLI binary input remains disabled until separately verified |
+| T42 | Video transcript tools and reusable Bob skill | P1 | T39,T40 | Proposed | Supported public captions/transcripts return source, language and timestamps; a distributable skill instructs Bob IDE when to use transcript/browser tools; no silent media download or recording |
+| T43 | Governed browser actions for IDE-directed research | P1 | T39,T40 | Proposed | Read-only Ask remains default; navigation/scroll/click/type and other mutations require explicit action mode, origin-scoped permissions, current-page evidence, and approval for consequential actions |
+| T44 | Durable cross-app research memory and export | P1 | T09,T14,T39 | Proposed | Full chat/source packs persist in a versioned local store; Markdown/JSON exports target a user-selected workspace; import, retention and extension+companion delete-all have end-to-end tests |
 
 ## Dependency graph
 
@@ -85,6 +91,12 @@ graph TD
  T25 --> T27
  T10 --> T33 --> T32
  T07 --> T34 --> T35
+ T07 --> T39 --> T40 --> T41
+ T39 --> T42
+ T39 --> T43
+ T09 --> T44
+ T14 --> T44
+ T39 --> T44
  T16 --> T36 --> T37
  T10 --> T38
  T06 --> T28
@@ -105,5 +117,6 @@ graph TD
 - **Iteration 2 — memory and adapter seams:** T15-T17. Expand local memory destinations and storage controls; continue Bob Hive work when a reachable server and its tool/credential contract are available. Keep IBM Bob as the sole active/tested provider.
 - **Iteration 3 — governed agent actions:** T18-T23. Design mode/tool contracts, plan review and per-origin capability grants before enabling any page mutation.
 - **Iteration 4 — advanced parity:** T24-T28. Deliver vision, integrations and cross-browser support as independent opt-in epics with evidence, permission and privacy gates.
+- **Iteration 5 — Bob IDE browser bridge:** T39 first, then parallel read/search tools (T40) and durable research export (T44). Add screenshot/image results (T41), transcripts (T42), and governed actions (T43) only after the bridge protocol and permission tests pass.
 
 Each iteration uses a short planning/review cycle: refine acceptance stories, identify independent DAG nodes, assign only bounded tasks with file ownership, integrate, run targeted checks, inspect the UI, review the threat/data-flow delta, then update status and commit in small units.

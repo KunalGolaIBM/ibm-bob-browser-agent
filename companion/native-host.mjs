@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile, chmod, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import os from 'node:os';
+import net from 'node:net';
 import { StreamableHttpMcpClient } from './mcp-client.mjs';
 import { buildBobArguments, parseBobAnswer, parseBobStreamEvent, parseBobVersion } from './bob-cli.mjs';
 import { buildBobPrompt } from './prompt.mjs';
@@ -29,6 +29,51 @@ const BOB_PROCESSES = new Map();
 const CANCELLED_REQUESTS = new Set();
 const MCP_CLIENTS = new Map();
 const MCP_CLIENT_IDLE_TTL_MS = 10 * 60 * 1000;
+const browserBridgeSocket = resolve(process.env.BOB_BROWSER_BRIDGE_SOCKET || resolve(dataDirectory, 'browser-bridge.sock'));
+const browserBridgeReplies = new Map();
+let browserBridgeServer;
+
+function startBrowserBridge() {
+  browserBridgeServer = net.createServer((socket) => {
+    socket.setEncoding('utf8');
+    let pending = '';
+    socket.on('data', (chunk) => {
+      pending += chunk;
+      if (Buffer.byteLength(pending, 'utf8') > 64 * 1024) { socket.destroy(); return; }
+      let newline;
+      while ((newline = pending.indexOf('\n')) >= 0) {
+        const line = pending.slice(0, newline); pending = pending.slice(newline + 1);
+        void (async () => {
+          let request;
+          try { request = JSON.parse(line); } catch { socket.write(`${JSON.stringify({ error: 'Invalid bridge request.' })}\n`); return; }
+          if (request?.type !== 'browser-call' || typeof request.requestId !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(request.requestId)) {
+            socket.write(`${JSON.stringify({ error: 'Invalid bridge request.' })}\n`); return;
+          }
+          if (browserBridgeReplies.has(request.requestId)) { socket.write(`${JSON.stringify({ error: 'Duplicate request ID.' })}\n`); return; }
+          const timer = setTimeout(() => {
+            browserBridgeReplies.delete(request.requestId);
+            socket.write(`${JSON.stringify({ requestId: request.requestId, error: 'The extension did not answer within 30 seconds. Keep its side panel open and retry.' })}\n`);
+          }, 30_000);
+          browserBridgeReplies.set(request.requestId, { socket, timer });
+          writeFrame({ type: 'browser-command', requestId: request.requestId, tool: request.tool, arguments: request.arguments || {} });
+        })();
+      }
+    });
+  });
+  browserBridgeServer.on('error', () => {});
+  browserBridgeServer.listen(browserBridgeSocket, () => {
+    void chmod(browserBridgeSocket, 0o600).catch(() => {});
+  });
+}
+
+function handleBrowserResult(message) {
+  if (typeof message?.requestId !== 'string') return;
+  const pendingReply = browserBridgeReplies.get(message.requestId);
+  if (!pendingReply) return;
+  clearTimeout(pendingReply.timer);
+  browserBridgeReplies.delete(message.requestId);
+  if (!pendingReply.socket.destroyed) pendingReply.socket.write(`${JSON.stringify({ requestId: message.requestId, result: message.result, error: message.error })}\n`);
+}
 
 // A small dotenv-compatible parser: no shell expansion, command substitution, or logging.
 async function loadLocalEnv(path) {
@@ -386,6 +431,8 @@ async function main() {
     await loadLocalEnv(envPath);
     await mkdir(workspace, { recursive: true, mode: 0o700 });
     await chmod(workspace, 0o700).catch(() => {});
+    await unlink(browserBridgeSocket).catch(() => {});
+    startBrowserBridge();
   } catch {
     writeFrame({ type: 'error', requestId: 'startup', error: 'Local Bob companion initialization failed. Check file permissions and setup.' });
     return;
@@ -398,6 +445,7 @@ async function main() {
     if (message?.type === 'mcp-connect') { void handleMcpConnect(message); return; }
     if (message?.type === 'mcp-call') { void handleMcpCall(message); return; }
     if (message?.type === 'mcp-disconnect') { handleMcpDisconnect(message); return; }
+    if (message?.type === 'browser-result') { handleBrowserResult(message); return; }
     if (message?.type === 'cancel') { handleCancel(message); return; }
     void handleChat(message);
   });
@@ -405,6 +453,11 @@ async function main() {
 
 main().catch(() => {
   writeFrame({ type: 'error', requestId: 'startup', error: 'Local Bob companion failed to start.' });
+});
+
+process.stdin.on('end', () => {
+  browserBridgeServer?.close();
+  void unlink(browserBridgeSocket).catch(() => {});
 });
 
 process.on('uncaughtException', () => {
