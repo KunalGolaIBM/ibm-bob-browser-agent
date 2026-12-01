@@ -23,14 +23,14 @@ Local Bob Browser MCP server
 Native Messaging companion
   │ Chrome Native Messaging, length-prefixed JSON
   ▼
-Extension side panel (prototype; Chrome tabs/scripting APIs)
+Extension service worker ── Chrome tabs/scripting APIs
   │
   └── response (text, JSON, image content, or export receipt) returns to Bob IDE
 ```
 
-The intended production design gives the extension service worker ownership of the long-lived Native Messaging connection. The current prototype instead opens that connection from the side panel, which means the panel must remain open for Bob IDE calls. Bob IDE's STDIO process has no direct Chrome privileges; it can invoke only the MCP tools the server exposes.
+The extension service worker owns the long-lived Native Messaging connection and routes both side-panel chat requests and MCP browser requests through it. It reconnects after a companion disconnect. Bob IDE's STDIO process has no direct Chrome privileges; it can invoke only the MCP tools the server exposes.
 
-Implemented first slice: the STDIO MCP server, owner-only socket under `companion/data`, correlated request/response routing through the native host and extension panel, plus `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. MCP protocol and socket round-trip tests pass. This is not yet a verified live Bob IDE test.
+Implemented first slice: the STDIO MCP server, owner-only socket under `companion/data`, correlated request/response routing through the native host and extension service worker, plus `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. MCP protocol and socket round-trip tests pass. This is not yet a verified live Bob IDE test.
 
 ## MCP capability groups
 
@@ -79,7 +79,7 @@ The MCP export tool writes only beneath an explicitly selected workspace/folder 
 
 - A user can ask Bob IDE to search in a new tab, inspect pages, capture images, read supported transcripts, and receive a research pack without manually copying text between apps.
 - The IDE and extension become two MCP/browser clients of the same local companion, while Chrome remains the source of permission truth.
-- A local MCP server and IPC protocol must be installed and versioned with the companion. The prototype needs an open side panel; production hardening still needs a service-worker-owned native port, reconnect behavior, and explicit tool availability state.
+- A local MCP server and IPC protocol must be installed and versioned with the companion. The worker-owned native port reconnects after disconnect; Bob IDE still needs a live integration test and explicit permission-denial coverage.
 - Bob IDE can receive MCP image content independently of the Bob Shell CLI. Bob Shell image transport remains a separate verified capability.
 - Production memory is not complete until durable page snapshots, companion deletion, export, and retention are reconciled.
 

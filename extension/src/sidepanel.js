@@ -10,8 +10,6 @@ const captureButton = $('#capture');
 const sendButton = $('#send');
 const stopButton = $('#stop-generation');
 const questionEl = $('#question');
-const hostName = 'com.ibm.bob_browser_agent';
-let nativePort = null;
 let capturedPages = [];
 let conversationId = crypto.randomUUID();
 let history = [];
@@ -256,110 +254,25 @@ function finishPending(requestId, result, error) {
   if (error) request.reject(new Error(error));
   else request.resolve(result);
 }
-async function handleBrowserCommand(message) {
-  const requestId = message.requestId;
-  const args = message.arguments && typeof message.arguments === 'object' ? message.arguments : {};
-  const tool = message.tool;
-  if (tool === 'list_tabs') {
-    if (!(await chrome.permissions.contains({ permissions: ['tabs'] }))) {
-      throw new Error('Listing all tabs needs the optional Chrome “tabs” permission. Enable it in extension Settings first.');
-    }
-    const tabs = await chrome.tabs.query({});
-    return tabs.slice(0, 100).map((tab) => ({ id: tab.id, title: tab.title || '', url: tab.url || '', active: Boolean(tab.active), windowId: tab.windowId }));
-  }
-  if (tool === 'open_search') {
-    const query = typeof args.query === 'string' ? args.query.trim().slice(0, 500) : '';
-    if (!query) throw new Error('A search query is required.');
-    const tab = await chrome.tabs.create({ url: `https://www.google.com/search?q=${encodeURIComponent(query)}`, active: args.active !== false });
-    return { tabId: tab.id, url: tab.url || '', title: tab.title || '', message: 'Search opened. Wait for the tab to finish loading, then call read_page with this tabId.' };
-  }
-  if (tool === 'read_page' || tool === 'capture_page') {
-    const tabId = Number.isInteger(args.tabId) ? args.tabId : activeTabId;
-    if (!Number.isInteger(tabId)) throw new Error('No tab selected. Provide a tabId from list_tabs.');
-    const tab = await chrome.tabs.get(tabId).catch(() => null);
-    if (!tab?.url || !/^https?:/.test(tab.url)) throw new Error('This tab cannot be read. Choose a regular HTTP or HTTPS page.');
-    const origin = new URL(tab.url).origin;
-    if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) {
-      throw new Error(`Chrome has not granted page access to ${origin}. Open that tab and click Add page once to grant site access, then retry.`);
-    }
-    const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: scanPage, args: [{ deepScan: args.deepScan === true }] });
-    if (!result?.result) throw new Error('Chrome did not return page content. Check that the page has finished loading.');
-    const page = { ...result.result, id: crypto.randomUUID(), tabId };
-    const update = upsertCapturedPage(capturedPages, page);
-    if (update.added) {
-      capturedPages = update.pages;
-      await persistPageContexts();
-      renderSources();
-    }
-    return { ...page, addedToCurrentChat: update.added, pageLimit: MAX_CAPTURED_PAGES };
-  }
-  if (tool === 'get_captured_pages') {
-    return capturedPages.map(({ id, tabId, ...page }) => ({ id, tabId, ...page }));
-  }
-  throw new Error(`Unknown browser tool: ${String(tool).slice(0, 80)}`);
-}
-function getNativePort() {
-  if (nativePort) return nativePort;
-  const port = chrome.runtime.connectNative(hostName);
-  nativePort = port;
-  setConnection('working', 'Connecting');
-  port.onMessage.addListener((message) => {
-    if (!message || typeof message !== 'object') return;
-    if (message.type === 'status' && message.state === 'ready') {
-      setConnection('connected', 'Browser tools ready');
-      return;
-    }
-    if (message.type === 'status' && message.state === 'started') {
-      setConnection('working', 'Bob is working');
-      setStatus('Bob Shell is working on your question…');
-      return;
-    }
-    if (message.type === 'browser-command' && typeof message.requestId === 'string') {
-      void handleBrowserCommand(message).then((result) => {
-        try { port.postMessage({ type: 'browser-result', requestId: message.requestId, result }); }
-        catch { /* The MCP caller will receive a timeout if Chrome closed the panel. */ }
-      }).catch((error) => {
-        try { port.postMessage({ type: 'browser-result', requestId: message.requestId, error: error.message || 'Browser action failed.' }); }
-        catch { /* The MCP caller will receive a timeout if Chrome closed the panel. */ }
-      });
-      return;
-    }
-    if (message.type === 'delta' && typeof message.requestId === 'string' && typeof message.text === 'string') {
-      pending.get(message.requestId)?.onDelta?.(message.text);
-      return;
-    }
-    if (message.type === 'cancelled' && typeof message.requestId === 'string') {
-      finishPending(message.requestId, { cancelled: true }, null);
-      return;
-    }
-    if (message.type === 'answer' && typeof message.requestId === 'string' && typeof message.answer === 'string') {
-      setConnection('connected', 'Bob Shell');
-      finishPending(message.requestId, message.answer, null);
-      return;
-    }
-    if (message.type === 'error' && typeof message.requestId === 'string') {
-      finishPending(message.requestId, null, typeof message.error === 'string' ? message.error : 'The Bob Shell companion returned an error.');
-    }
-  });
-  port.onDisconnect.addListener(() => {
-    const reason = chrome.runtime.lastError?.message || 'Native Messaging host disconnected.';
-    nativePort = null;
-    setConnection('disconnected', 'Local companion');
-    for (const [requestId] of pending) finishPending(requestId, null, reason);
-  });
-  try { port.postMessage({ type: 'ping', requestId: `bridge-${crypto.randomUUID()}` }); } catch { /* First chat will retry the connection. */ }
-  return port;
-}
+chrome.runtime.onMessage.addListener((event) => {
+  if (event?.type !== 'native-event' || !event.message || typeof event.message !== 'object') return;
+  const message = event.message;
+  if (message.type === 'status' && message.state === 'ready') { setConnection('connected', 'Browser tools ready'); return; }
+  if (message.type === 'status' && message.state === 'started') { setConnection('working', 'Bob is working'); setStatus('Bob Shell is working on your question…'); return; }
+  if (message.type === 'delta' && typeof message.requestId === 'string' && typeof message.text === 'string') { pending.get(message.requestId)?.onDelta?.(message.text); return; }
+  if (message.type === 'cancelled' && typeof message.requestId === 'string') { finishPending(message.requestId, { cancelled: true }, null); return; }
+  if (message.type === 'answer' && typeof message.requestId === 'string' && typeof message.answer === 'string') { setConnection('connected', 'Bob Shell'); finishPending(message.requestId, message.answer, null); return; }
+  if (message.type === 'pages-updated' && message.conversationId === conversationId) { void restorePageContext(); return; }
+  if (message.type === 'error' && message.requestId === 'connection') { setConnection('disconnected', 'Local companion'); return; }
+  if (message.type === 'error' && typeof message.requestId === 'string') finishPending(message.requestId, null, typeof message.error === 'string' ? message.error : 'The Bob Shell companion returned an error.');
+});
 function askBob({ requestId, conversationId, text, pages, memory, onDelta }) {
   return new Promise((resolve, reject) => {
-    const port = getNativePort();
     const timeout = setTimeout(() => finishPending(requestId, null, 'Bob Shell did not answer within two minutes.'), 120000);
     pending.set(requestId, { resolve, reject, timeout, onDelta });
-    try {
-      port.postMessage({ type: 'chat', requestId, conversationId, text, ...(pages?.length ? { pages } : {}), ...(memory ? { memory } : {}) });
-    } catch (error) {
-      finishPending(requestId, null, error.message || 'Could not contact the Bob Shell companion.');
-    }
+    chrome.runtime.sendMessage({ type: 'native-request', message: { type: 'chat', requestId, conversationId, text, ...(pages?.length ? { pages } : {}), ...(memory ? { memory } : {}) } })
+      .then((result) => { if (result?.error) finishPending(requestId, null, result.error); })
+      .catch((error) => finishPending(requestId, null, error.message || 'Could not contact the Bob Shell companion.'));
   });
 }
 function setBusy(busy) {
@@ -631,11 +544,11 @@ $('#composer').addEventListener('submit', async (event) => {
 });
 stopButton.addEventListener('click', () => {
   const [requestId] = pending.keys();
-  if (!requestId || !nativePort) return;
+  if (!requestId) return;
   stopButton.disabled = true;
   setStatus('Stopping Bob Shell…');
-  try { nativePort.postMessage({ type: 'cancel', requestId: crypto.randomUUID(), targetRequestId: requestId }); }
-  catch (error) { stopButton.disabled = false; setStatus(`Could not stop Bob Shell: ${error.message}`); }
+  chrome.runtime.sendMessage({ type: 'native-request', message: { type: 'cancel', requestId: crypto.randomUUID(), targetRequestId: requestId } })
+    .catch((error) => { stopButton.disabled = false; setStatus(`Could not stop Bob Shell: ${error.message}`); });
 });
 $('#conversation-list').addEventListener('change', (event) => selectConversation(event.target.value));
 $('#open-settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
@@ -665,4 +578,4 @@ $('#clear-history').addEventListener('click', async () => {
   await saveHistory();
   setStatus('All saved conversations deleted.');
 });
-load().then(() => { getNativePort(); }).catch((error) => setStatus(`Could not load local settings: ${error.message}`));
+load().catch((error) => setStatus(`Could not load local settings: ${error.message}`));

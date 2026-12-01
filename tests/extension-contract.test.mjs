@@ -123,7 +123,9 @@ test('toolbar action opens the panel and records the current site without captur
       set(value) { calls.push(['store', value]); return new Promise((resolve) => { releaseStorage = resolve; }); },
     } },
   };
-  vm.runInNewContext(await readFile(new URL('../extension/src/service-worker.js', import.meta.url), 'utf8'), {
+  const workerSource = await readFile(new URL('../extension/src/service-worker.js', import.meta.url), 'utf8');
+  const toolbarSource = workerSource.slice(workerSource.indexOf('// Handle the toolbar action explicitly'));
+  vm.runInNewContext(toolbarSource, {
     chrome,
     crypto: { randomUUID: () => 'gesture-token' },
     URL,
@@ -159,4 +161,15 @@ test('broad page access is optional and activeTab remains the default', async ()
   assert.ok(manifest.permissions.includes('activeTab'));
   assert.deepEqual(manifest.optional_permissions, ['tabs']);
   assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
+});
+
+test('the extension service worker owns Native Messaging and routes browser tools', async () => {
+  const worker = await readFile(new URL('../extension/src/service-worker.js', import.meta.url), 'utf8');
+  const sidepanel = await readFile(new URL('../extension/src/sidepanel.js', import.meta.url), 'utf8');
+  assert.match(worker, /chrome\.runtime\.connectNative\(NATIVE_HOST\)/);
+  assert.match(worker, /message\?\.type === 'browser-command'/);
+  assert.match(worker, /chrome\.scripting\.executeScript/);
+  assert.match(worker, /chrome\.runtime\.onStartup\.addListener/);
+  assert.match(sidepanel, /type: 'native-request'/);
+  assert.doesNotMatch(sidepanel, /chrome\.runtime\.connectNative/);
 });

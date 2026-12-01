@@ -36,7 +36,7 @@ IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking I
 - **Local chat backups:** export chats and captured sources to JSON or merge a backup into the current profile without overwriting existing chats.
 - **Explicit local memory:** save a short personal-context note in this Chrome profile and include it in an individual Bob message only when selected. Memory is included in local backup files.
 - **Local Bob Shell bridge:** the extension talks to a Native Messaging companion; the Bob API key stays on the companion machine. Bob's streamed response appears in the panel, and you can stop a running response.
-- **Early Bob IDE bridge:** a local STDIO MCP server lets Bob IDE request tab listing, web search, page reading/capture, and the current chat's captured pages. Results travel back to the IDE over a private local socket. Keep the extension side panel open while using the initial bridge.
+- **Early Bob IDE bridge:** a local STDIO MCP server lets Bob IDE request tab listing, web search, page reading/capture, and the current chat's captured pages. Results travel back to the IDE over a private local socket and the extension service worker; the side panel can be closed.
 - **Streamable HTTP MCP:** Settings can connect to an HTTP MCP endpoint, list tools, and run a selected tool after showing its arguments and asking for confirmation. Credentials stay in the open settings page and companion process; only the non-secret endpoint profile is saved.
 - **MCP separation:** the Settings connector is not Bob Shell's MCP registry. The page-Q&A adapter intentionally does not expose remote MCP tools to Bob; see the [Bob Shell capability catalog](docs/research/BOB_SHELL_CAPABILITY_CATALOG.md).
 - **Read-only browser scope:** the assistant cannot click, submit forms, navigate, or change page content.
@@ -58,7 +58,7 @@ The extension does not call Bob's cloud API directly. The companion runs Bob She
 For IDE-directed browser research, the route is bidirectional:
 
 ```text
-Bob IDE ⇄ local browser MCP server ⇄ private socket ⇄ companion ⇄ extension side panel ⇄ Chrome tabs
+Bob IDE ⇄ local browser MCP server ⇄ private socket ⇄ companion ⇄ extension service worker ⇄ Chrome tabs
 ```
 
 ## Requirements
@@ -128,7 +128,7 @@ Automatic following is **off by default**. Clicking **Add page** requests option
 
 ## Connect Bob IDE
 
-The first local MCP slice provides `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. Open the extension side panel in Chrome before asking Bob IDE to use them. See [the companion bridge setup](companion/README.md#connect-ibm-bob-ide) for the MCP configuration block and current permission limits.
+The first local MCP slice provides `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. The extension service worker keeps the local companion channel available, so Bob IDE can use the tools while the side panel is closed. See [the companion bridge setup](companion/README.md#connect-ibm-bob-ide) for the MCP configuration block and current permission limits.
 
 The MCP server can only invoke browser tools explicitly listed by this extension. Bob IDE cannot directly control Chrome or bypass its site permissions. Screenshots/images, video transcripts, full-page captures, broader page actions, and workspace export are still roadmap work.
 
@@ -147,6 +147,7 @@ Open <http://127.0.0.1:8766/preview/synthetic-test-page.html> in Chrome and use 
 ```sh
 node --test tests/*.test.mjs
 node --check extension/src/sidepanel.js
+node --check extension/src/service-worker.js
 node --check extension/src/options.js
 node --check companion/native-host.mjs
 ```

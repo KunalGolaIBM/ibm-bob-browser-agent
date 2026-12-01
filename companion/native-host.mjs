@@ -66,6 +66,15 @@ function startBrowserBridge() {
   });
 }
 
+async function removeStaleBrowserBridgeSocket() {
+  const listening = await new Promise((resolveListening) => {
+    const probe = net.createConnection(browserBridgeSocket);
+    probe.once('connect', () => { probe.destroy(); resolveListening(true); });
+    probe.once('error', () => { probe.destroy(); resolveListening(false); });
+  });
+  if (!listening) await unlink(browserBridgeSocket).catch(() => {});
+}
+
 function handleBrowserResult(message) {
   if (typeof message?.requestId !== 'string') return;
   const pendingReply = browserBridgeReplies.get(message.requestId);
@@ -431,7 +440,7 @@ async function main() {
     await loadLocalEnv(envPath);
     await mkdir(workspace, { recursive: true, mode: 0o700 });
     await chmod(workspace, 0o700).catch(() => {});
-    await unlink(browserBridgeSocket).catch(() => {});
+    await removeStaleBrowserBridgeSocket();
     startBrowserBridge();
   } catch {
     writeFrame({ type: 'error', requestId: 'startup', error: 'Local Bob companion initialization failed. Check file permissions and setup.' });

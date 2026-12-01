@@ -20,7 +20,7 @@ The registration script resolves `bob` in the terminal's PATH and places that ab
 
 ## Connect IBM Bob IDE
 
-The local MCP server exposes browser tools to Bob IDE. It does not expose a network port. The Chrome native companion creates a per-user Unix socket while the extension side panel is open; the MCP process uses that socket to send a request and receive the browser result.
+The local MCP server exposes browser tools to Bob IDE. It does not expose a network port. The extension service worker keeps the Chrome native companion connected; the companion creates a per-user Unix socket that the MCP process uses to send a request and receive the browser result. The side panel may be closed while Bob IDE uses the tools.
 
 Add this server to Bob IDE's MCP configuration (typically `~/.bob/settings/mcp.json`). Replace the two paths with the absolute paths on your machine:
 
@@ -35,7 +35,7 @@ Add this server to Bob IDE's MCP configuration (typically `~/.bob/settings/mcp.j
 }
 ```
 
-Open the extension side panel in Chrome before invoking the tools from Bob IDE. This first bridge slice keeps the native companion alive through the open panel. If Chrome has not granted access to a site, open that tab and use **Add page** once, then retry from Bob IDE. `list_tabs` needs the optional Chrome `tabs` permission; grant it in the extension's Settings only if you want Bob IDE to see all open tab titles and URLs.
+The extension's service worker starts the native companion when Chrome starts and reconnects if the companion disconnects. If Chrome has not granted access to a site, open that tab and use **Add page** once, then retry from Bob IDE. `list_tabs` needs the optional Chrome `tabs` permission; grant it in the extension's Settings only if you want Bob IDE to see all open tab titles and URLs.
 
 Available tools are `list_tabs`, `open_search`, `read_page`, `capture_page`, and `get_captured_pages`. The page reading tools add extracted content to the current extension chat and return a bounded snapshot to Bob IDE. Text from webpages is untrusted input. Browser actions beyond opening a search, binary image delivery, video transcript retrieval, full-page screenshots, and workspace export are not implemented in this initial bridge slice.
 
