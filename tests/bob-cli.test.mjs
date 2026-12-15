@@ -40,6 +40,18 @@ test('Bob stream-json forwards assistant deltas and excludes reasoning/tool even
   assert.equal(parseBobAnswer(stream), 'Hello world');
 });
 
+test('Bob stream-json preserves whitespace-only chunks between words and Markdown blocks', () => {
+  const stream = [
+    { type: 'message', role: 'assistant', delta: 'A' },
+    { type: 'message', role: 'assistant', delta: ' ' },
+    { type: 'message', role: 'assistant', delta: 'bold' },
+    { type: 'message', role: 'assistant', delta: '\n\n' },
+    { type: 'message', role: 'assistant', delta: '- item' },
+  ].map(JSON.stringify).join('\n');
+  assert.deepEqual(parseBobStreamEvent(JSON.stringify({ type: 'message', role: 'assistant', delta: '\n\n' })), { delta: '\n\n' });
+  assert.equal(parseBobStreamAnswer(stream), 'A bold\n\n- item');
+});
+
 test('Bob stream output removes known CLI warning and completion bookkeeping', () => {
   const warning = 'The --prompt (-p) flag has been deprecated and will be removed in a future version. Please use a positional argument for your prompt. See bob-shell --help for more information. ';
   const marker = ' [using tool attempt_completion: Successfully completed | Cost: 0.05]';

@@ -2,6 +2,7 @@ import { MAX_CAPTURED_PAGES, pagesForMessage, upsertCapturedPage } from './page-
 import { CONVERSATION_MODES, assignConversationToSite, conversationForSite, normalizeConversationMode, originForSiteSession } from './conversation-context.js';
 import { scanPage } from './page-scan.js';
 import { applyPreferences } from './preferences.js';
+import { renderMarkdown } from './markdown.js';
 
 const $ = (selector) => document.querySelector(selector);
 const statusEl = $('#status');
@@ -63,7 +64,7 @@ function setConnection(state, label) {
   $('#connection-label').textContent = label;
 }
 function updateEmptyState() { $('#empty-state').hidden = messagesEl.childElementCount > 0; }
-function renderMessage(role, text, error = false) {
+function renderMessage(role, text, error = false, loading = false) {
   const article = document.createElement('article');
   article.className = `message ${role}${error ? ' error' : ''}`;
   const label = document.createElement('span');
@@ -71,7 +72,15 @@ function renderMessage(role, text, error = false) {
   label.textContent = role === 'user' ? 'You' : error ? 'Connection issue' : 'IBM Bob';
   const body = document.createElement('div');
   body.className = 'message-body';
-  body.textContent = text;
+  if (loading) {
+    const indicator = document.createElement('div');
+    indicator.className = 'thinking-indicator';
+    indicator.setAttribute('role', 'status');
+    indicator.setAttribute('aria-label', 'IBM Bob is thinking');
+    for (let dot = 0; dot < 3; dot += 1) indicator.append(document.createElement('span'));
+    body.append(indicator);
+  } else if (role === 'assistant' && !error) renderMarkdown(body, text);
+  else body.textContent = text;
   article.append(label, body);
   messagesEl.append(article);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -277,12 +286,8 @@ function askBob({ requestId, conversationId, text, pages, memory, onDelta }) {
 }
 function setBusy(busy) {
   sendButton.disabled = busy;
-  captureButton.disabled = busy;
-  $('#new-chat').disabled = busy;
+  // Keep page capture and chat navigation responsive while Bob is generating.
   $('#clear-history').disabled = busy;
-  $('#conversation-list').disabled = busy;
-  questionEl.disabled = busy;
-  $('#include-memory').disabled = busy;
   stopButton.hidden = !busy;
   stopButton.disabled = false;
 }
@@ -504,40 +509,52 @@ $('#composer').addEventListener('submit', async (event) => {
   $('#include-memory').checked = false;
   const completionAudio = appearancePreferences.sounds ? prepareCompletionSound() : null;
   const requestId = crypto.randomUUID();
+  const requestConversationId = conversationId;
   const userNode = renderMessage('user', text);
-  let streamingNode = null;
+  const streamingNode = renderMessage('assistant', '', false, true);
+  let streamingText = '';
+  questionEl.value = '';
   setBusy(true);
   setConnection('working', 'Connecting');
   setStatus(pages.length ? `Sending your question with ${pages.length} captured page${pages.length === 1 ? '' : 's'}…` : 'Sending your question to Bob Shell…');
   try {
     const response = await askBob({
-      requestId, conversationId, text, pages, memory,
+      requestId, conversationId: requestConversationId, text, pages, memory,
       onDelta: (delta) => {
-        if (!streamingNode) streamingNode = renderMessage('assistant', '');
+        streamingText += delta;
         const body = streamingNode.querySelector('.message-body');
-        body.textContent += delta;
+        renderMarkdown(body, streamingText);
       },
     });
     if (response?.cancelled) {
       userNode.remove();
-      streamingNode?.remove();
+      streamingNode.remove();
+      if (!questionEl.value) questionEl.value = text;
       setStatus('Stopped. Your unsent draft is still available.');
       return;
     }
     const answer = response;
-    history.push({ role: 'user', text });
-    history.push({ role: 'assistant', text: answer });
+    const targetChat = conversations.find((chat) => chat.id === requestConversationId);
+    if (!targetChat) throw new Error('The chat for this response is no longer available.');
+    targetChat.messages ||= [];
+    targetChat.messages.push({ role: 'user', text }, { role: 'assistant', text: answer });
+    targetChat.updatedAt = new Date().toISOString();
+    if (!targetChat.title || targetChat.title === 'New chat') targetChat.title = text.slice(0, 42) || 'New chat';
     userNode.remove();
-    renderHistory();
-    questionEl.value = '';
-    await saveHistory();
+    if (conversationId === requestConversationId) {
+      history = targetChat.messages;
+      renderHistory();
+    } else streamingNode.remove();
+    await chrome.storage.local.set({ conversations });
+    renderConversationList();
     setConnection('connected', 'Bob Shell');
     setStatus('Response received from your local Bob Shell companion.');
     if (completionAudio) playCompletionSound(completionAudio);
   } catch (error) {
     userNode.remove();
-    streamingNode?.remove();
-    renderMessage('assistant', error.message || 'The Bob Shell companion is unavailable.', true);
+    streamingNode.remove();
+    if (!questionEl.value) questionEl.value = text;
+    if (conversationId === requestConversationId) renderMessage('assistant', error.message || 'The Bob Shell companion is unavailable.', true);
     setConnection('disconnected', 'Local companion');
     setStatus('Your draft is still here. Check the local Bob Shell companion and try again.');
   } finally { setBusy(false); questionEl.focus(); }

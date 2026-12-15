@@ -56,7 +56,9 @@ export function parseBobStreamEvent(line) {
   try { event = JSON.parse(line); } catch { return null; }
   if (event?.type !== 'message' || event.role !== 'assistant' || event.isReasoning === true) return null;
   const delta = stripBobCliMetadata(typeof event.delta === 'string' ? event.delta : typeof event.content === 'string' ? event.content : '');
-  return delta.trim() ? { delta: delta.slice(0, 8_000) } : null;
+  // Whitespace-only chunks are meaningful in streamed Markdown: dropping them
+  // merges words and removes paragraph/list boundaries in the final answer.
+  return delta.length ? { delta: delta.slice(0, 8_000) } : null;
 }
 
 export function parseBobStreamAnswer(stdout) {
