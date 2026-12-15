@@ -43,7 +43,21 @@ const nodePath = process.execPath;
 const hostScript = resolve(here, 'native-host.mjs');
 const launcher = resolve(here, '.native-host-launcher.sh');
 function quoteShell(value) { return `'${value.replaceAll("'", "'\\''")}'`; }
-const launcherText = `#!/bin/sh\nexport BOB_COMMAND=${quoteShell(bobPath)}\nexec ${quoteShell(nodePath)} ${quoteShell(hostScript)}\n`;
+// Chrome launches native hosts with a small system PATH, which often omits the
+// Node directory used by npm-installed Bob Shell shims (#!/usr/bin/env node).
+// Keep the runtime and Bob executable directories available without depending
+// on Chrome inheriting the user's interactive shell environment.
+const hostPath = [...new Set([
+  dirname(nodePath),
+  dirname(bobPath),
+  '/opt/homebrew/bin',
+  '/usr/local/bin',
+  '/usr/bin',
+  '/bin',
+  '/usr/sbin',
+  '/sbin',
+])].join(':');
+const launcherText = `#!/bin/sh\nexport PATH=${quoteShell(hostPath)}\nexport BOB_COMMAND=${quoteShell(bobPath)}\nexec ${quoteShell(nodePath)} ${quoteShell(hostScript)}\n`;
 await writeFile(launcher, launcherText, { mode: 0o700 });
 await chmod(launcher, 0o700);
 const host = {
