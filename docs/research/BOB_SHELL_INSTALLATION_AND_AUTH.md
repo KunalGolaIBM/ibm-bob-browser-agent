@@ -1,6 +1,6 @@
 # Bob Shell installation and authentication notes
 
-**Reviewed:** 2026-11-28. Sources: user-provided copy of IBM's install page and IBM's current official Bob Shell docs linked below.
+**Reviewed:** 2026-12-16. Bob Shell was upgraded to 2.1.0 from IBM's documented `@ibm/bob` npm package. The live v2 inference smoke test is pending explicit acceptance of IBM's license agreement; see [the 2.1 adoption review](BOB_SHELL_2_1_ADOPTION_REVIEW.md).
 
 ## Relevant prerequisites
 

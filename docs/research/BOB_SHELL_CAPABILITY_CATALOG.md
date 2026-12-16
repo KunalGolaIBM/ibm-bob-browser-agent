@@ -1,10 +1,10 @@
 # IBM Bob Shell capability catalog
 
-**Reviewed:** 2026-11-28. This distinguishes IBM's current Bob Shell 2.x documentation from the locally installed 1.0.4 CLI. Bob Shell is actively changing; recheck the installed CLI and official docs before a release.
+**Reviewed:** 2026-12-16. The locally installed CLI is Bob Shell 2.1.0. See the [2.1 adoption review](BOB_SHELL_2_1_ADOPTION_REVIEW.md) for verified commands, new product-relevant capabilities, and the pending license-gated smoke test.
 
 ## Runtime facts verified locally
 
-- `bob --version` reports **1.0.4**. Its help exposes Ask/Plan/Code/etc. modes, JSON and stream-JSON output, a Bobcoin limit, sandboxing, MCP server allowlists, and `bob mcp add`, `bob mcp remove`, and `bob mcp list`.
+- `bob --version` reports **2.1.0**. Its help exposes `run`, `mcp`, `extension`, and `acp`; `bob run` supports Ask mode, JSON/stream-JSON, cost/turn limits, and tool-group controls. The first non-interactive call is currently blocked by IBM's license gate; no license acceptance was performed.
 - The companion's page-Q&A path is separate from Bob Shell's MCP registry. Settings' **Test connection and list tools** uses this product's direct MCP client; that does not register the MCP server with Bob Shell or make those tools available to the model.
 - Disposable project-scoped HTTP MCP tests against a localhost fixture exercised `bob mcp add`, tool discovery, and one-shot invocation with a 0.1 Bobcoin ceiling. Bob initialized and listed the fixture's sole harmless `ping` tool and generated a `use_mcp_tool` request, but the server received **zero `tools/call` requests**, including when the generic wrapper or namespaced tool name was placed in `--allowed-tools`. This does not establish working Bob-to-MCP invocation; do not enable broader auto-approval to work around it. The Bob Hive endpoint could not resolve from this environment, so Bob Hive has not been tested through Bob Shell.
 - The extension's current Ask call does not forward MCP credentials or the Settings connector session to Bob. A future bridge must have a specific server/tool allowlist and per-call approval; passing a mutating Bob Hive server into a non-interactive Bob task would be unsafe because IBM documents non-interactive tool calls as pre-approved.
