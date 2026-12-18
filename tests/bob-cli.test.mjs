@@ -17,6 +17,12 @@ test('builds a bounded Bob Shell v2 read-only command without adding prompt text
   assert.ok(!args.includes('page content'));
 });
 
+test('passes an optional team ID for general-scope Bob API keys', () => {
+  const args = buildBobArguments(parseBobVersion('2.1.0'), { teamId: 'team-123' });
+  assert.deepEqual(args.slice(-2), ['--team-id', 'team-123']);
+  assert.equal(buildBobArguments(parseBobVersion('2.1.0')).includes('--team-id'), false);
+});
+
 test('retains the installed Bob Shell v1 invocation and parses both output formats', () => {
   assert.deepEqual(buildBobArguments(parseBobVersion('1.0.4')), [
     '--chat-mode', 'ask', '--output-format', 'stream-json', '--max-coins', '0.5', '--sandbox',

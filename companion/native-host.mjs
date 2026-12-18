@@ -219,6 +219,7 @@ function runBob(prompt, version, requestId) {
         maxCost: process.env.BOB_MAX_COST || '0.5',
         maxTurns: process.env.BOB_MAX_TURNS || '5',
         legacyMaxCoins: process.env.BOB_MAX_COINS || '0.5',
+        teamId: process.env.BOB_TEAM_ID || '',
       });
     } catch (error) { return reject(error); }
     if (CANCELLED_REQUESTS.has(requestId)) return resolveResult({ cancelled: true });
