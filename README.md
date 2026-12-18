@@ -4,7 +4,7 @@
 
 IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking IBM Bob about web pages. Add pages to a chat from the open panel, then send their context to Bob Shell with your question through a local Native Messaging companion.
 
-**Project status:** early preview. The core Chrome and Bob Shell flow works, while media analysis, memory backends, Bob Hive, automations, and broader WebBrain parity are active roadmap work.
+**Project status:** early preview. The core Chrome and Bob Shell flow works. Optional read-only browser tools can provide screenshots, page images, YouTube captions, and element summaries to Bob Shell; memory backends, Bob Hive publishing, automations, and broader WebBrain parity remain in progress.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4.svg)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
@@ -36,9 +36,10 @@ IBM Bob Browser Agent is an open-source Chrome side-panel extension for asking I
 - **Local chat backups:** export chats and captured sources to JSON or merge a backup into the current profile without overwriting existing chats.
 - **Explicit local memory:** save a short personal-context note in this Chrome profile and include it in an individual Bob message only when selected. Memory is included in local backup files.
 - **Local Bob Shell bridge:** the extension talks to a Native Messaging companion; the Bob API key stays on the companion machine. Bob's streamed response appears in the panel, and you can stop a running response.
+- **Optional Bob Shell vision and browser tools:** enable the setting to let Bob Shell use a restricted local MCP toolset for screenshots, actual page images, captions, visible page text, and DOM summaries. The mode is off by default and cannot click, type, navigate, or modify page elements.
 - **Early Bob IDE bridge:** a local STDIO MCP server lets Bob IDE request tab listing, web search, page reading/capture, and the current chat's captured pages. Results travel back to the IDE over a private local socket and the extension service worker; the side panel can be closed.
 - **Streamable HTTP MCP:** Settings can connect to an HTTP MCP endpoint, list tools, and run a selected tool after showing its arguments and asking for confirmation. Credentials stay in the open settings page and companion process; only the non-secret endpoint profile is saved.
-- **MCP separation:** the Settings connector is not Bob Shell's MCP registry. The page-Q&A adapter intentionally does not expose remote MCP tools to Bob; see the [Bob Shell capability catalog](docs/research/BOB_SHELL_CAPABILITY_CATALOG.md).
+- **MCP separation:** the Settings connector is not Bob Shell's MCP registry. Default page Q&A disables MCP. The optional browser-tools mode uses an isolated Bob Shell profile with only this extension's restricted local tools; unrelated Bob Shell MCP servers are not loaded. See the [Bob Shell capability catalog](docs/research/BOB_SHELL_CAPABILITY_CATALOG.md).
 - **Read-only browser scope:** the assistant cannot click, submit forms, navigate, or change page content.
 
 ## How it works
@@ -68,7 +69,7 @@ Bob IDE ⇄ local browser MCP server ⇄ private socket ⇄ companion ⇄ extens
 - IBM Bob Shell installed and authenticated for non-interactive use with an Inference-scoped API key.
 - macOS for the current Native Messaging registration script. Linux and Windows host registration are not implemented yet.
 
-> **Bob Shell version note:** this repository currently targets the Bob CLI interface installed during development. IBM's current documentation asks users to upgrade to Bob Shell 2.0.9 or later. Review [the Bob Shell integration notes](docs/research/BOB_SHELL_INSTALLATION_AND_AUTH.md) before upgrading or using sensitive data; the v2 companion adapter is tracked work.
+> **Bob Shell version note:** the local companion has been upgraded and smoke-tested with Bob Shell 2.1.0. Review [the Bob Shell integration notes](docs/research/BOB_SHELL_INSTALLATION_AND_AUTH.md) for the supported invocation and setup details.
 
 ## Install for development
 
@@ -106,7 +107,7 @@ The registration script creates a local host manifest and launcher. It does not 
 
 ## Configure Bob Shell
 
-The companion currently invokes the locally installed Bob CLI with Ask mode, streamed JSON output, a cost cap, sandbox settings, and an MCP allowlist that excludes configured servers for browser Q&A. Its exact arguments depend on the installed CLI version. The extension does not receive the API key.
+The companion invokes the locally installed Bob CLI with Ask mode, streamed JSON output, cost and turn limits, and the least tool access needed for the selected mode. Default Q&A disables MCP and file/action tools. Optional browser-tools mode uses a separate Bob Shell home and a generated workspace MCP configuration that exposes only read-only browser tools. Its exact arguments depend on the installed CLI version. The extension does not receive the API key.
 
 See:
 
@@ -161,7 +162,7 @@ node scripts/package-extension.mjs
 
 The script stages only `extension/`, checks the MV3 manifest/assets and rejects secret-like files or key material. It writes `dist/ibm-bob-browser-agent-<version>.zip`; review the archive and complete the release gates in [deployment and storage](docs/architecture/DEPLOYMENT_AND_STORAGE.md) before distributing it.
 
-The test suite covers page capture and sharing contracts, site-session mapping, backup/memory consent, manifest boundaries, Bob prompt/stream parsing, native-host streaming and cancellation, browser MCP protocol/image responses, generic MCP behavior, and Bob Hive credential handling. Bob Shell 2.1.0 is installed and its license has been accepted. The latest harmless CLI smoke test did not reach inference because the configured API key was rejected; replace or verify the local key before relying on live Bob responses. Browser MCP image blocks are verified at the protocol level, but Bob Shell's end-to-end image interpretation remains unverified. Bob Hive initialization and a synthetic-member read-only call passed over VPN; authenticated project workflows remain unverified.
+The test suite covers page capture and sharing contracts, site-session mapping, backup/memory consent, manifest boundaries, Bob prompt/stream parsing, native-host streaming and cancellation, browser MCP profile isolation and image responses, generic MCP behavior, and Bob Hive credential handling. Bob Shell 2.1.0 is installed and its license has been accepted. The replacement API key passed harmless direct and companion smoke tests. Bob Shell also correctly interpreted a synthetic PNG returned through a local MCP tool. Bob Hive initialization and a synthetic-member read-only call passed over VPN; authenticated project workflows remain unverified.
 
 ## Privacy and security
 
@@ -179,7 +180,7 @@ See [the threat model](docs/security/THREAT_MODEL.md) for the current boundaries
 
 - Bob Shell v2 argument construction is implemented and contract-tested, but only the installed v1.0.4 runtime has been used live. Verify the v2 read-only tool-group configuration against a current Bob Shell installation before release.
 - A Bob Shell local-MCP smoke test initialized/listed a disposable tool and emitted a tool request, but the server received zero `tools/call` requests even when the tool was explicitly allowed. Bob Shell use of Bob Hive is not verified; extension Settings MCP connections are separate.
-- Binary image analysis, screenshot forwarding, video-frame extraction, audio capture, and generated transcription are not implemented.
+- Optional browser tools can return viewport screenshots and fetched page image assets to Bob Shell as MCP image content. A synthetic MCP image was understood successfully; real Chrome image delivery depends on page/host permissions and the configured model's vision support. Video transcript support uses already available YouTube captions; video-frame extraction, audio capture, and generated transcription are not implemented.
 - Bob Hive registration, authenticated project selection, shared research publishing, OAuth, and stdio MCP transports are not implemented. The Streamable HTTP client passes synthetic tests and live unauthenticated discovery over VPN. The advertised registration tool creates a member and rotates its key when repeated; no registration was run.
 - Memory is local to the browser profile and companion. Remote storage, shared team projects, and local-folder/VM storage adapters are roadmap work.
 - Saved personal memory is stored as plain text in `chrome.storage.local`; it is not encrypted by this extension. Page context is included by default and can be disabled in Settings; saved memory remains a separate per-message opt-in.
@@ -191,12 +192,12 @@ See [the threat model](docs/security/THREAT_MODEL.md) for the current boundaries
 
 The prioritized plan is in [`docs/backlog/BACKLOG.md`](docs/backlog/BACKLOG.md). Current milestones include:
 
-1. Validate automatic following and both conversation modes in Chrome.
-2. Migrate and verify the Bob Shell 2.x companion boundary.
-3. Add Bob Hive and generic MCP discovery with explicit per-tool sharing and approval.
-4. Add user-managed memory locations, export/import, and shared research projects.
-5. Verify image input before implementing screenshots, image analysis, and video frames.
-6. Expand settings, display controls, animation/audio preferences, workflows, and schedules.
+1. Validate automatic following and both conversation modes across real Chrome tabs.
+2. Complete a real Chrome-tab screenshot/image/caption round trip through opt-in Bob Shell browser tools.
+3. Add user-managed memory locations and shared Bob Hive research projects.
+4. Add an explicit confirmation boundary before exposing any browser-changing tools.
+5. Expand video evidence with frame extraction and investigate generated transcription.
+6. Expand workflows and schedules after the core companion/security model is stable.
 
 ## Project documentation
 

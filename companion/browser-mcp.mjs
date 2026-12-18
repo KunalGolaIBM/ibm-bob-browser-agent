@@ -21,6 +21,12 @@ const tools = [
   { name: 'get_captured_pages', description: 'Return page snapshots already added to the current extension chat.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'export_research', description: 'Export one saved extension chat and its captured sources to Markdown and JSON inside the Bob IDE MCP process working directory. Provide an optional relative folder path.', inputSchema: { type: 'object', properties: { conversationId: { type: 'string', maxLength: 128 }, directory: { type: 'string', maxLength: 240, default: 'research-exports' }, fileName: { type: 'string', maxLength: 80 } }, additionalProperties: false } },
 ];
+const SHELL_READ_ONLY_TOOLS = new Set(['capture_screenshot', 'capture_image', 'read_video_transcript', 'read_page', 'inspect_elements', 'get_captured_pages']);
+function availableTools() {
+  return process.env.BOB_BROWSER_MCP_PROFILE === 'shell-read-only'
+    ? tools.filter((tool) => SHELL_READ_ONLY_TOOLS.has(tool.name))
+    : tools;
+}
 
 function writeMessage(message) { process.stdout.write(`${JSON.stringify(message)}\n`); }
 
@@ -135,10 +141,10 @@ export async function dispatchMcp(message) {
     return { jsonrpc: '2.0', id, result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'ibm-bob-browser-agent', version: '0.2.0' } } };
   }
   if (message?.method === 'ping') return { jsonrpc: '2.0', id, result: {} };
-  if (message?.method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools } };
+  if (message?.method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: availableTools() } };
   if (message?.method === 'tools/call') {
     const name = message.params?.name;
-    const definition = tools.find((item) => item.name === name);
+    const definition = availableTools().find((item) => item.name === name);
     if (!definition) return { jsonrpc: '2.0', id, result: { isError: true, content: resultContent({ error: `Unknown tool: ${String(name).slice(0, 100)}` }) } };
     try {
       const result = await callExtension(name, message.params?.arguments || {});

@@ -3,13 +3,15 @@ export function parseBobVersion(text) {
   return match ? { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), text: `${match[1]}.${match[2]}.${match[3]}` } : null;
 }
 
-export function buildBobArguments(version, { maxCost = '0.5', maxTurns = '5', legacyMaxCoins = '0.5', teamId = '' } = {}) {
+export function buildBobArguments(version, { maxCost = '0.5', maxTurns = '5', legacyMaxCoins = '0.5', teamId = '', browserTools = false } = {}) {
+  if (browserTools && version?.major < 2) throw new Error('Browser tools require Bob Shell 2 or later.');
   if (version?.major >= 2) {
     const args = [
       'run', '--mode', 'ask', '--format', 'stream-json',
       '--max-cost', String(maxCost), '--max-turns', String(maxTurns),
-      '--disable-tool-groups', 'read,edit,execute,browser,mcp,skill,todo,subagent,mode',
+      '--disable-tool-groups', browserTools ? 'read,edit,execute,browser,skill,todo,subagent,mode' : 'read,edit,execute,browser,mcp,skill,todo,subagent,mode',
     ];
+    if (!browserTools) args.push('--disable-mcp');
     if (typeof teamId === 'string' && teamId.trim()) args.push('--team-id', teamId.trim());
     return args;
   }

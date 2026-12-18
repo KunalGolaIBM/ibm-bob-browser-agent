@@ -38,6 +38,14 @@
       <p>Adding a page attaches it to the chat; it does not ask Bob to answer until you send a message. Captured page context may include visible text plus structured page details.</p>
     </section>
     <section class="settings-note settings-control">
+      <label class="settings-toggle" for="bob-shell-browser-tools">
+        <span><strong>Allow Bob Shell to use browser tools</strong><span>Off by default. When enabled, Bob Shell can read the active page, inspect visible elements, capture screenshots and page images, and read available YouTube captions.</span></span>
+        <input id="bob-shell-browser-tools" type="checkbox">
+      </label>
+      <p>Bob Shell automatically approves tools in headless sessions, so this mode exposes only a restricted browser tool list. It cannot click, type, open tabs, or change or delete page elements. Screenshots can activate the selected tab. Your other Bob Shell MCP servers are isolated from this mode.</p>
+      <p id="bob-shell-browser-tools-status" class="status-line" role="status" aria-live="polite">Browser tools are off.</p>
+    </section>
+    <section class="settings-note settings-control">
       <label class="settings-toggle" for="auto-follow-pages">
         <span><strong>Automatically follow and capture pages</strong><span>When you switch tabs or navigate, add the loaded page to the current chat without clicking Add page. This requires the same Chrome page access.</span></span>
         <input id="auto-follow-pages" type="checkbox">

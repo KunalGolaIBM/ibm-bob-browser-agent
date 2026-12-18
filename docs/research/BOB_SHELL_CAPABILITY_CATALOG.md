@@ -1,13 +1,13 @@
 # IBM Bob Shell capability catalog
 
-**Reviewed:** 2026-12-16. The locally installed CLI is Bob Shell 2.1.0. See the [2.1 adoption review](BOB_SHELL_2_1_ADOPTION_REVIEW.md) for verified commands, new product-relevant capabilities, and the pending license-gated smoke test.
+**Reviewed:** 2026-12-18. The locally installed CLI is Bob Shell 2.1.0 and the IBM license has been accepted. See the [2.1 adoption review](BOB_SHELL_2_1_ADOPTION_REVIEW.md) for verified commands, image tests, and browser-tools integration.
 
 ## Runtime facts verified locally
 
-- `bob --version` reports **2.1.0**. Its help exposes `run`, `mcp`, `extension`, and `acp`; `bob run` supports Ask mode, JSON/stream-JSON, cost/turn limits, and tool-group controls. The first non-interactive call is currently blocked by IBM's license gate; no license acceptance was performed.
+- `bob --version` reports **2.1.0**. Its help exposes `run`, `mcp`, `extension`, and `acp`; `bob run` supports Ask mode, JSON/stream-JSON, cost/turn limits, tool-group controls, and optional team ID. A one-turn request passed both direct CLI and local companion smoke tests with the replacement key.
 - The companion's page-Q&A path is separate from Bob Shell's MCP registry. Settings' **Test connection and list tools** uses this product's direct MCP client; that does not register the MCP server with Bob Shell or make those tools available to the model.
-- Disposable project-scoped HTTP MCP tests against a localhost fixture exercised `bob mcp add`, tool discovery, and one-shot invocation with a 0.1 Bobcoin ceiling. Bob initialized and listed the fixture's sole harmless `ping` tool and generated a `use_mcp_tool` request, but the server received **zero `tools/call` requests**, including when the generic wrapper or namespaced tool name was placed in `--allowed-tools`. This does not establish working Bob-to-MCP invocation; do not enable broader auto-approval to work around it. The Bob Hive endpoint could not resolve from this environment, so Bob Hive has not been tested through Bob Shell.
-- The extension's current Ask call does not forward MCP credentials or the Settings connector session to Bob. A future bridge must have a specific server/tool allowlist and per-call approval; passing a mutating Bob Hive server into a non-interactive Bob task would be unsafe because IBM documents non-interactive tool calls as pre-approved.
+- A temporary stdio MCP tool returned a synthetic PNG as MCP `ImageContent`; Bob Shell called it and correctly described the colors/layout. This verifies that this Bob Shell runtime and configured model can process this type of MCP image result. It does not by itself prove every model/provider supports vision.
+- The extension's default Ask call does not expose MCP. Its opt-in browser-tools mode uses a separate Bob Shell home and project MCP config, with a fixed read-only browser tool allowlist. It does not load global Bob Hive or other MCP servers into headless tasks. Non-interactive calls are pre-approved, so action tools remain excluded.
 
 ## Tool categories
 
@@ -37,7 +37,7 @@ These are **interactive CLI features**, not functions automatically exposed by t
 ## MCP behavior and security boundary
 
 - Bob Shell current docs support **stdio** and **Streamable HTTP**. SSE was removed from the current documented transport set.
-- Current documentation describes global configuration at `~/.bob/settings/mcp.json` and project configuration at `.bob/mcp.json`. The installed 1.0.4 `bob mcp add --scope project` wrote `.bob/settings.json`; treat this as a real version/config-format difference. Bob Shell can list tools, invoke tools, and read MCP resources. MCP servers may also expose prompts that appear as slash commands.
+- Current documentation describes global configuration at `~/.bob/settings/mcp.json` and project configuration at `.bob/mcp.json`. Earlier testing with Bob Shell 1.0.4 wrote `.bob/settings.json` for `bob mcp add --scope project`; the 2.1.0 browser-tools integration instead creates a minimal `.bob/mcp.json` in an isolated home. Bob Shell can list tools, invoke tools, and read MCP resources. MCP servers may also expose prompts that appear as slash commands.
 - Current Bob Shell docs describe `bob mcp add`, `add-json`, `remove`, and `list`, plus `--include-tools` / `--exclude-tools`. Configuration can carry headers and environment variables. Bob's encrypted secret manager supports `${KEY}` substitution in server configuration.
 - The current non-interactive `bob run` interface supports `--disable-mcp`, `--disable-subagents`, `--disable-tool-groups`, cost/turn bounds, and JSON or NDJSON streaming. **IBM states all non-interactive tool calls are pre-approved.** Never enable remote write tools for the browser chat without a separate, reliable confirmation boundary before each call.
 - Project MCP configuration is ignored in an untrusted workspace. Trust state therefore affects whether a test can see a configured server.
@@ -46,9 +46,9 @@ These are **interactive CLI features**, not functions automatically exposed by t
 ## Product work implied by this catalog
 
 1. Keep plain page Q&A tool-restricted and preserve an explicit statement that direct extension MCP and Bob Shell MCP are separate.
-2. Build a deliberate Bob Shell MCP bridge only after a local Bob Shell server invocation test passes and the approval contract is implemented. Allowlist exact tools; do not enable every tool on a server.
+2. Keep the Bob Shell browser-tools bridge isolated and limited to exact read-only tools. Non-interactive Bob Shell tools are pre-approved, so the current feature must not include actions or remote write tools.
 3. Keep Bob Hive project listing, creation, registration, and publication blocked until the live tool schema and membership contract can be discovered.
-4. Consider ACP for streaming, cancel, session recovery, interactive permissions, and native MCP support; avoid duplicating Bob's tool harness where a supported protocol can provide it.
+4. Consider ACP for persistent sessions, session recovery, streaming, and interactive tool permissions; avoid duplicating Bob's tool harness where a supported protocol can provide it.
 
 ## IBM references
 

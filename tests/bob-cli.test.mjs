@@ -12,7 +12,7 @@ test('builds a bounded Bob Shell v2 read-only command without adding prompt text
   const args = buildBobArguments(parseBobVersion('2.0.9'), { maxCost: '0.25', maxTurns: '4' });
   assert.deepEqual(args, [
     'run', '--mode', 'ask', '--format', 'stream-json', '--max-cost', '0.25', '--max-turns', '4',
-    '--disable-tool-groups', 'read,edit,execute,browser,mcp,skill,todo,subagent,mode',
+    '--disable-tool-groups', 'read,edit,execute,browser,mcp,skill,todo,subagent,mode', '--disable-mcp',
   ]);
   assert.ok(!args.includes('page content'));
 });
@@ -21,6 +21,16 @@ test('passes an optional team ID for general-scope Bob API keys', () => {
   const args = buildBobArguments(parseBobVersion('2.1.0'), { teamId: 'team-123' });
   assert.deepEqual(args.slice(-2), ['--team-id', 'team-123']);
   assert.equal(buildBobArguments(parseBobVersion('2.1.0')).includes('--team-id'), false);
+});
+
+test('enables only the MCP tool group in browser-tools mode and isolates it from file and action tools', () => {
+  const args = buildBobArguments(parseBobVersion('2.1.0'), { browserTools: true });
+  assert.deepEqual(args, [
+    'run', '--mode', 'ask', '--format', 'stream-json', '--max-cost', '0.5', '--max-turns', '5',
+    '--disable-tool-groups', 'read,edit,execute,browser,skill,todo,subagent,mode',
+  ]);
+  assert.equal(args.includes('--disable-mcp'), false);
+  assert.throws(() => buildBobArguments(parseBobVersion('1.0.4'), { browserTools: true }), /Bob Shell 2/);
 });
 
 test('retains the installed Bob Shell v1 invocation and parses both output formats', () => {

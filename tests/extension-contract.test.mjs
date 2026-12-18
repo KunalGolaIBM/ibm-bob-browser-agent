@@ -179,3 +179,13 @@ test('the extension service worker owns Native Messaging and routes browser tool
   assert.match(sidepanel, /type: 'native-request'/);
   assert.doesNotMatch(sidepanel, /chrome\.runtime\.connectNative/);
 });
+
+test('Bob Shell browser tools require an explicit off-by-default Settings opt-in', async () => {
+  const optionsHtml = await readFile(new URL('../extension/options.html', import.meta.url), 'utf8');
+  const optionsJs = await readFile(new URL('../extension/src/options.js', import.meta.url), 'utf8');
+  const sidepanel = await readFile(new URL('../extension/src/sidepanel.js', import.meta.url), 'utf8');
+  assert.match(optionsHtml, /id="bob-shell-browser-tools" type="checkbox"/);
+  assert.match(optionsHtml, /cannot click, type, open tabs, or change or delete page elements/);
+  assert.match(optionsJs, /bobShellBrowserTools: bobShellBrowserTools\.checked/);
+  assert.match(sidepanel, /browserTools: bobShellBrowserTools/);
+});

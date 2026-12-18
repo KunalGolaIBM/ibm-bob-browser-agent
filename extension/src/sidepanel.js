@@ -25,6 +25,7 @@ let conversationMode = CONVERSATION_MODES.MULTI_PAGE;
 let siteConversationIds = {};
 let autoFollowPages = false;
 let includeCapturedPagesByDefault = true;
+let bobShellBrowserTools = false;
 let appearancePreferences = { theme: 'system', animations: true, sounds: false };
 let savedMemory = '';
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
@@ -163,7 +164,7 @@ async function clearCaptured() {
   await persistPageContexts();
 }
 async function load() {
-  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages', 'includeCapturedPagesByDefault', 'appearancePreferences', 'savedMemory']);
+  const state = await chrome.storage.local.get(['conversations', 'conversationId', 'multiPageConversationId', 'conversationMode', 'siteConversationIds', 'autoFollowPages', 'includeCapturedPagesByDefault', 'bobShellBrowserTools', 'appearancePreferences', 'savedMemory']);
   appearancePreferences = applyPreferences(document.body, state.appearancePreferences);
   savedMemory = typeof state.savedMemory === 'string' ? state.savedMemory.slice(0, 12_000) : '';
   $('#memory-sharing').hidden = !savedMemory;
@@ -172,6 +173,7 @@ async function load() {
   siteConversationIds = state.siteConversationIds && typeof state.siteConversationIds === 'object' ? state.siteConversationIds : {};
   autoFollowPages = state.autoFollowPages === true && await chrome.permissions.contains(AUTO_PAGE_ACCESS);
   includeCapturedPagesByDefault = state.includeCapturedPagesByDefault !== false;
+  bobShellBrowserTools = state.bobShellBrowserTools === true;
   conversationId = state.multiPageConversationId || state.conversationId || conversationId;
   if (!conversations.length) conversations.push({ id: conversationId, title: 'New chat', messages: [], updatedAt: new Date().toISOString() });
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -275,11 +277,11 @@ chrome.runtime.onMessage.addListener((event) => {
   if (message.type === 'error' && message.requestId === 'connection') { setConnection('disconnected', 'Local companion'); return; }
   if (message.type === 'error' && typeof message.requestId === 'string') finishPending(message.requestId, null, typeof message.error === 'string' ? message.error : 'The Bob Shell companion returned an error.');
 });
-function askBob({ requestId, conversationId, text, pages, memory, onDelta }) {
+function askBob({ requestId, conversationId, text, pages, memory, browserTools, onDelta }) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => finishPending(requestId, null, 'Bob Shell did not answer within two minutes.'), 120000);
     pending.set(requestId, { resolve, reject, timeout, onDelta });
-    chrome.runtime.sendMessage({ type: 'native-request', message: { type: 'chat', requestId, conversationId, text, ...(pages?.length ? { pages } : {}), ...(memory ? { memory } : {}) } })
+    chrome.runtime.sendMessage({ type: 'native-request', message: { type: 'chat', requestId, conversationId, text, ...(pages?.length ? { pages } : {}), ...(memory ? { memory } : {}), ...(browserTools ? { browserTools: true } : {}) } })
       .then((result) => { if (result?.error) finishPending(requestId, null, result.error); })
       .catch((error) => finishPending(requestId, null, error.message || 'Could not contact the Bob Shell companion.'));
   });
@@ -395,6 +397,9 @@ async function autoCapture(tab) {
   }
 }
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
+  if (areaName === 'local' && changes.bobShellBrowserTools) {
+    bobShellBrowserTools = changes.bobShellBrowserTools.newValue === true;
+  }
   if (areaName === 'local' && changes.autoFollowPages) {
     autoFollowPages = changes.autoFollowPages.newValue === true && await chrome.permissions.contains(AUTO_PAGE_ACCESS);
     if (autoFollowPages && activeTabId != null) {
@@ -519,7 +524,7 @@ $('#composer').addEventListener('submit', async (event) => {
   setStatus(pages.length ? `Sending your question with ${pages.length} captured page${pages.length === 1 ? '' : 's'}…` : 'Sending your question to Bob Shell…');
   try {
     const response = await askBob({
-      requestId, conversationId: requestConversationId, text, pages, memory,
+      requestId, conversationId: requestConversationId, text, pages, memory, browserTools: bobShellBrowserTools,
       onDelta: (delta) => {
         streamingText += delta;
         const body = streamingNode.querySelector('.message-body');

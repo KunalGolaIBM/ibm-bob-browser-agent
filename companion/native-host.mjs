@@ -14,6 +14,8 @@ const envPath = resolve(projectRoot, '.env');
 const dataDirectory = resolve(process.env.BOB_COMPANION_DATA_DIR || resolve(here, 'data'));
 const sessionFile = resolve(dataDirectory, 'conversations.json');
 const workspace = resolve(dataDirectory, 'workspace');
+const isolatedBobHome = resolve(dataDirectory, 'bob-shell-home');
+const browserToolsLicenseMarker = resolve(isolatedBobHome, '.license-accepted');
 const MAX_FRAME_BYTES = 128 * 1024;
 const MAX_NATIVE_MESSAGE_BYTES = 2 * 1024 * 1024;
 const MAX_PAGE_CONTEXTS = 4;
@@ -177,7 +179,7 @@ async function saveConversations(conversations) {
 
 }
 
-function buildPrompt(question, pages, history, memory) {
+function buildPrompt(question, pages, history, memory, browserTools = false) {
   const capturedPages = pages.slice(0, MAX_PAGE_CONTEXTS).map((page) => ({
     title: cleanString(page?.title, 1_000),
     url: cleanString(page?.url, 4_096),
@@ -207,30 +209,65 @@ function buildPrompt(question, pages, history, memory) {
     conversation_history: history.slice(-MAX_HISTORY_TURNS),
     captured_pages: capturedPages,
   };
-  return buildBobPrompt(question, context, memory);
+  return buildBobPrompt(question, context, memory, { browserTools });
 }
 
-function runBob(prompt, version, requestId) {
+async function ensureBrowserMcpConfig() {
+  const bobConfigDirectory = resolve(workspace, '.bob');
+  await mkdir(bobConfigDirectory, { recursive: true, mode: 0o700 });
+  await chmod(bobConfigDirectory, 0o700).catch(() => {});
+  const config = {
+    mcpServers: {
+      ibm_bob_browser: {
+        command: process.execPath,
+        args: [resolve(here, 'browser-mcp.mjs')],
+        cwd: projectRoot,
+        env: {
+          BOB_BROWSER_BRIDGE_SOCKET: browserBridgeSocket,
+          BOB_BROWSER_MCP_PROFILE: 'shell-read-only',
+        },
+        disabled: false,
+      },
+    },
+  };
+  const configPath = resolve(bobConfigDirectory, 'mcp.json');
+  await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+  await chmod(configPath, 0o600).catch(() => {});
+}
+
+async function runBob(prompt, version, requestId, { browserTools = false } = {}) {
+  const command = process.env.BOB_COMMAND || 'bob';
+  let args;
+  try {
+    args = buildBobArguments(version, {
+      maxCost: process.env.BOB_MAX_COST || '0.5',
+      maxTurns: process.env.BOB_MAX_TURNS || '5',
+      legacyMaxCoins: process.env.BOB_MAX_COINS || '0.5',
+      teamId: process.env.BOB_TEAM_ID || '',
+      browserTools,
+    });
+  } catch (error) { throw error; }
+  if (CANCELLED_REQUESTS.has(requestId)) return { cancelled: true };
+  if (browserTools && version?.major < 2) throw new Error('Browser tools require Bob Shell 2 or later.');
+  let acceptLicense = false;
+  const childEnv = Object.fromEntries(
+    ['PATH', 'HOME', 'USER', 'LOGNAME', 'TMPDIR', 'LANG', 'LC_ALL', 'BOB_API_KEY', 'BOB_TEAM_ID']
+      .filter((key) => process.env[key] !== undefined)
+      .map((key) => [key, process.env[key]])
+      .concat([['BOB_LOG_LEVEL', 'error']]),
+  );
+  if (browserTools) {
+    await ensureBrowserMcpConfig();
+    await mkdir(isolatedBobHome, { recursive: true, mode: 0o700 });
+    await chmod(isolatedBobHome, 0o700).catch(() => {});
+    childEnv.HOME = isolatedBobHome;
+    try { await readFile(browserToolsLicenseMarker); }
+    catch { acceptLicense = true; args.push('--accept-license'); }
+  }
   return new Promise((resolveResult, reject) => {
-    const command = process.env.BOB_COMMAND || 'bob';
-    let args;
-    try {
-      args = buildBobArguments(version, {
-        maxCost: process.env.BOB_MAX_COST || '0.5',
-        maxTurns: process.env.BOB_MAX_TURNS || '5',
-        legacyMaxCoins: process.env.BOB_MAX_COINS || '0.5',
-        teamId: process.env.BOB_TEAM_ID || '',
-      });
-    } catch (error) { return reject(error); }
-    if (CANCELLED_REQUESTS.has(requestId)) return resolveResult({ cancelled: true });
     const child = spawn(command, args, {
       cwd: workspace,
-      env: Object.fromEntries(
-        ['PATH', 'HOME', 'USER', 'LOGNAME', 'TMPDIR', 'LANG', 'LC_ALL', 'BOB_API_KEY', 'BOB_TEAM_ID']
-          .filter((key) => process.env[key] !== undefined)
-          .map((key) => [key, process.env[key]])
-          .concat([['BOB_LOG_LEVEL', 'error']]),
-      ),
+      env: childEnv,
       stdio: ['pipe', 'pipe', 'ignore'],
       shell: false,
       windowsHide: true,
@@ -266,13 +303,19 @@ function runBob(prompt, version, requestId) {
         if (event?.delta) writeFrame({ type: 'delta', requestId, text: event.delta });
       }
     });
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       BOB_PROCESSES.delete(requestId);
       if (CANCELLED_REQUESTS.has(requestId)) return finish(null, { cancelled: true });
       if (settled) return;
       if (code !== 0) return finish(new Error(`Bob Shell exited with status ${code ?? 'unknown'}. Check authentication, cost limits, and runtime setup.`));
-      try { finish(null, { answer: parseBobAnswer(stdout) }); }
-      catch (error) { finish(error); }
+      try {
+        const answer = parseBobAnswer(stdout);
+        if (browserTools && acceptLicense) {
+          await writeFile(browserToolsLicenseMarker, 'IBM Bob Shell license accepted by the user.\n', { mode: 0o600 });
+          await chmod(browserToolsLicenseMarker, 0o600).catch(() => {});
+        }
+        finish(null, { answer });
+      } catch (error) { finish(error); }
     });
     child.stdin.on('error', () => {});
     // Bob Shell v2 accepts the task text via stdin for `bob run`; v1 reads
@@ -345,9 +388,10 @@ async function handleChat(message) {
     try {
       const conversations = await readConversations();
       const history = Array.isArray(conversations[message.conversationId]) ? conversations[message.conversationId] : [];
-      const prompt = buildPrompt(userText, pages, history, memory);
+      const browserTools = message.browserTools === true;
+      const prompt = buildPrompt(userText, pages, history, memory, browserTools);
       const bobVersion = await detectBobCliVersion();
-      const result = await runBob(prompt, bobVersion, requestId);
+      const result = await runBob(prompt, bobVersion, requestId, { browserTools });
       if (result.cancelled || CANCELLED_REQUESTS.has(requestId)) {
         writeFrame({ type: 'cancelled', requestId });
         return;

@@ -17,6 +17,23 @@ test('MCP initialize and tools/list expose the first bidirectional browser tools
   assert.deepEqual(listing.result.tools.map((tool) => tool.name), ['list_tabs', 'open_search', 'capture_screenshot', 'capture_image', 'read_video_transcript', 'read_page', 'inspect_elements', 'capture_page', 'get_captured_pages', 'export_research']);
 });
 
+test('Bob Shell profile exposes only read tools and rejects navigation/export tools', async () => {
+  const previous = process.env.BOB_BROWSER_MCP_PROFILE;
+  process.env.BOB_BROWSER_MCP_PROFILE = 'shell-read-only';
+  try {
+    const listing = await dispatchMcp({ jsonrpc: '2.0', id: 20, method: 'tools/list' });
+    assert.deepEqual(listing.result.tools.map((tool) => tool.name), [
+      'capture_screenshot', 'capture_image', 'read_video_transcript', 'read_page', 'inspect_elements', 'get_captured_pages',
+    ]);
+    const blocked = await dispatchMcp({ jsonrpc: '2.0', id: 21, method: 'tools/call', params: { name: 'open_search', arguments: { query: 'should not run' } } });
+    assert.equal(blocked.result.isError, true);
+    assert.match(blocked.result.content[0].text, /Unknown tool/);
+  } finally {
+    if (previous === undefined) delete process.env.BOB_BROWSER_MCP_PROFILE;
+    else process.env.BOB_BROWSER_MCP_PROFILE = previous;
+  }
+});
+
 test('MCP tool calls round-trip over the private companion socket', async () => {
   await unlink(socketPath).catch(() => {});
   const server = net.createServer((socket) => {

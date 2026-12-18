@@ -8,6 +8,8 @@ const radios = [...document.querySelectorAll('input[name="conversation-mode"]')]
 const autoFollow = document.querySelector('#auto-follow-pages');
 const autoFollowAccess = document.querySelector('#auto-follow-access');
 const includeCapturedPages = document.querySelector('#include-captured-pages');
+const bobShellBrowserTools = document.querySelector('#bob-shell-browser-tools');
+const browserToolsStatus = document.querySelector('#bob-shell-browser-tools-status');
 const backupStatus = document.querySelector('#backup-status');
 const mcpStatus = document.querySelector('#mcp-status');
 const AUTO_PAGE_ACCESS = { permissions: ['tabs'], origins: ['http://*/*', 'https://*/*'] };
@@ -241,7 +243,7 @@ async function refreshAutoFollow() {
 }
 
 async function loadSettings() {
-  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile', 'appearancePreferences', 'savedMemory', 'includeCapturedPagesByDefault']);
+  const stored = await chrome.storage.local.get(['conversationMode', 'mcpServerProfile', 'appearancePreferences', 'savedMemory', 'includeCapturedPagesByDefault', 'bobShellBrowserTools']);
   const mode = normalizeConversationMode(stored.conversationMode);
   for (const radio of radios) radio.checked = radio.value === mode;
   if (stored.mcpServerProfile) {
@@ -255,6 +257,10 @@ async function loadSettings() {
   document.querySelector('#sounds-preference').checked = preferences.sounds;
   document.querySelector('#saved-memory').value = typeof stored.savedMemory === 'string' ? stored.savedMemory.slice(0, 12_000) : '';
   includeCapturedPages.checked = stored.includeCapturedPagesByDefault !== false;
+  bobShellBrowserTools.checked = stored.bobShellBrowserTools === true;
+  browserToolsStatus.textContent = bobShellBrowserTools.checked
+    ? 'On. Bob Shell can use the restricted browser read tools with each message.'
+    : 'Off. Browser content is available only through pages you add to the chat.';
   await refreshAutoFollow();
 }
 
@@ -266,6 +272,18 @@ includeCapturedPages.addEventListener('change', async () => {
       : 'Captured page context will stay local and will not be sent to Bob.';
   } catch (error) {
     status.textContent = `Could not save the page-sharing preference: ${error.message}`;
+  }
+});
+
+bobShellBrowserTools.addEventListener('change', async () => {
+  try {
+    await chrome.storage.local.set({ bobShellBrowserTools: bobShellBrowserTools.checked });
+    browserToolsStatus.textContent = bobShellBrowserTools.checked
+      ? 'On. Only the restricted browser read tools are available to Bob Shell.'
+      : 'Off. Browser content is available only through pages you add to the chat.';
+  } catch (error) {
+    bobShellBrowserTools.checked = !bobShellBrowserTools.checked;
+    browserToolsStatus.textContent = `Could not save this setting: ${error.message}`;
   }
 });
 
